@@ -10,6 +10,7 @@ import {
   type CalendarCell, type CalendarKind, type CalendarWeek, type PaintKind,
 } from "@/lib/calendar-shared";
 import type { CalendarActionResult } from "@/lib/calendar-actions";
+import { Select } from "@/components/admin/Select";
 
 type Props = {
   week: CalendarWeek;
@@ -263,9 +264,9 @@ function RulesPanel({ week, pending, onSubmit, readOnly = false, kinds = ["block
           <div className="rule-apply">
             <label className="form-field">
               <span className="field-label-text">Marquer comme</span>
-              <select value={kind} onChange={(event) => setKind(event.target.value as CalendarKind)}>
+              <Select value={kind} onChange={(event) => setKind(event.target.value as CalendarKind)}>
                 {kinds.map((value) => <option key={value} value={value}>{KIND_META[value].label}</option>)}
-              </select>
+              </Select>
             </label>
             <button type="button" className="button-dark" disabled={!ready || pending} onClick={apply}>
               {pending && <Loader2 className="spin" size={16} aria-hidden="true" />}Appliquer chaque semaine

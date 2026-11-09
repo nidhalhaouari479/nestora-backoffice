@@ -7,6 +7,7 @@ export const LISTING_TYPES = [
   { value: "s3", label: "S+3" },
   { value: "private_room", label: "Chambre privée" },
   { value: "private_foyer", label: "Foyer privé" },
+  { value: "other", label: "Autre (à préciser)" },
 ] as const;
 
 export const LISTING_STATUSES = [
@@ -50,7 +51,8 @@ export type Feature = {
 export type ListingStatus = (typeof LISTING_STATUSES)[number]["value"];
 export type ListingType = (typeof LISTING_TYPES)[number]["value"];
 
-export function listingTypeLabel(value: string) {
+export function listingTypeLabel(value: string, custom?: string | null) {
+  if (value === "other") return custom?.trim() || "Autre";
   return LISTING_TYPES.find((type) => type.value === value)?.label ?? value;
 }
 
@@ -75,8 +77,14 @@ export type Landlord = {
   notes: string;
   is_active: boolean;
   user_id: string | null; // client portal account (email + password set by the team)
+  management_mode: LandlordMode;
+  bank_name: string | null;
+  rib: string | null;
   created_at: string;
 };
+
+// direct = client responsable (encaisse le loyer, paie une commission) ; delegated = mandat complet Nestora.
+export type LandlordMode = "direct" | "delegated";
 
 export type Faculty = {
   id: string;
@@ -98,6 +106,8 @@ export type ListingRow = {
   neighborhood: string;
   city: string;
   price_tnd: number;
+  base_price_tnd?: number;
+  listing_type_custom?: string | null;
   status: string;
   available_places: number;
   updated_at: string;
@@ -118,9 +128,13 @@ export type ListingDetail = {
   landlord_id: string | null;
   neighborhood: string;
   city: string;
-  maps_url: string | null;
-  price_tnd: number;
+  maps_url: string | null; // lien affiché aux étudiants
+  private_maps_url?: string | null; // adresse exacte, équipe seulement (listing_private_info)
+  listing_type_custom?: string | null; // type saisi quand listing_type = other
+  price_tnd: number; // prix affiché = prix saisi + pourcentage Nestora (calculé par la base)
   sale_price_tnd: number | null;
+  base_price_tnd?: number; // prix saisi (migration 202611090007)
+  base_sale_price_tnd?: number | null;
   gender: string;
   service_included: boolean;
   walk_minutes: number;
@@ -139,3 +153,8 @@ export type ListingDetail = {
   listing_photos: { url: string; alt: string; position: string; sort_order: number }[];
   listing_feature_values: { feature_id: string; value: string }[];
 };
+
+// Same formula as public.marked_up_price: entered price + Nestora percentage, rounded to the dinar.
+export function markedUpPrice(base: number, pct: number) {
+  return Math.round((base * (100 + pct)) / 100);
+}

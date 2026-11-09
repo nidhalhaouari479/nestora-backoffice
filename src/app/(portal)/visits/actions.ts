@@ -43,6 +43,19 @@ export async function cancelVisitAction(formData: FormData) {
   back(formData, "saved=cancelled");
 }
 
+// The student came to the appointment: the visit counts in their 3 free visits (unless they rent the house).
+export async function completeVisitAction(formData: FormData) {
+  const staff = await requirePermission("visits.view", "visits");
+  const id = text(formData, "id");
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("staff_complete_visit", { p_id: id } as never);
+  if (error) back(formData, `error=${encodeURIComponent(error.code === "42501" ? "Tu n’as pas le droit de modifier cette visite." : error.message)}&visit=${id}`);
+
+  await audit("visit_completed", staff.userId, "visits", { visit_id: id });
+  revalidatePath("/visits");
+  back(formData, "saved=completed");
+}
+
 // Chooser (proposal or another one-hour slot). Returns a result instead of redirecting.
 export async function chooseVisitSlotAction(formData: FormData): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const staff = await requirePermission("visits.view", "visits");

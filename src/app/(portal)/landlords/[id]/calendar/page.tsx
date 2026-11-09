@@ -7,6 +7,7 @@ import { getLandlord } from "@/lib/catalog";
 import { getCalendarWeek, parseWeekStart } from "@/lib/calendar";
 import { AvailabilityCalendar } from "@/components/calendar/AvailabilityCalendar";
 import { landlordCalendarAction } from "../../../planning/actions";
+import { LandlordTabs } from "../../LandlordTabs";
 
 export const metadata: Metadata = { title: "Calendrier du client" };
 
@@ -31,6 +32,7 @@ export default async function LandlordCalendarPage({ params, searchParams }: Pag
           <Link href={`/landlords/${landlord.id}`} className="button-outline"><ArrowLeft size={16} aria-hidden="true" />Fiche client</Link>
         </div>
       </div>
+      <LandlordTabs id={landlord.id} current="calendar" />
       <AvailabilityCalendar
         week={week}
         basePath={`/landlords/${landlord.id}/calendar`}

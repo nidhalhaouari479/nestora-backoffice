@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Plus } from "lucide-react";
 import type { Feature, FEATURE_KINDS } from "@/lib/catalog-shared";
 import { FeatureIcon } from "@/components/admin/FeatureIcon";
+import { QuickFeatureDialog } from "./QuickDialogs";
 
 type Kind = (typeof FEATURE_KINDS)[number];
 
@@ -17,24 +17,29 @@ type Props = {
 };
 
 // One list on the house form: tick an item to turn it on, then fill its value.
+// "Ajouter …" opens a popup; the new item is added to the list (already ticked) without reloading.
 export function FeatureSection({ kind, features, selected, valueFor, errors }: Props) {
-  const visible = features.filter((feature) => feature.is_active || selected.includes(feature.id));
+  const [added, setAdded] = useState<Feature[]>([]);
+  const [open, setOpen] = useState(false);
+  const visible = [...features.filter((feature) => feature.is_active || selected.includes(feature.id)), ...added];
+  const addedIds = new Set(added.map((feature) => feature.id));
 
   return (
     <>
       <div className="form-section-heading">
         <h3 className="form-section-title">{kind.label}</h3>
-        <Link href={`/features/new?kind=${kind.value}`} className="table-link" target="_blank"><Plus size={14} aria-hidden="true" />{kind.add}</Link>
+        <button type="button" className="button-outline button-small" onClick={() => setOpen(true)}><Plus size={14} aria-hidden="true" />{kind.add}</button>
       </div>
       {visible.length === 0
-        ? <p className="field-hint">Aucun élément : <Link href={`/features/new?kind=${kind.value}`} className="table-link" target="_blank">ajoute-en un</Link>, puis recharge la page.</p>
+        ? <p className="field-hint">Aucun élément pour le moment : utilise « {kind.add} ».</p>
         : (
           <div className="feature-grid">
             {visible.map((feature) => (
-              <FeatureRow key={feature.id} feature={feature} kind={kind} initiallyOn={selected.includes(feature.id)} value={valueFor(feature.id)} error={errors[`feature_${feature.id}`]} />
+              <FeatureRow key={feature.id} feature={feature} kind={kind} initiallyOn={selected.includes(feature.id) || addedIds.has(feature.id)} value={valueFor(feature.id)} error={errors[`feature_${feature.id}`]} />
             ))}
           </div>
         )}
+      {open && <QuickFeatureDialog kind={kind} onClose={() => setOpen(false)} onCreated={(feature) => { setAdded((list) => [...list, feature]); setOpen(false); }} />}
     </>
   );
 }

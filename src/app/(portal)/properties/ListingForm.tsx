@@ -2,17 +2,21 @@
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, X } from "lucide-react";
-import { FEATURE_KINDS, LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, type Faculty, type Feature, type Landlord, type ListingDetail } from "@/lib/catalog-shared";
+import { Plus, Search } from "lucide-react";
+import { FEATURE_KINDS, LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, markedUpPrice, type Faculty, type Feature, type Landlord, type ListingDetail } from "@/lib/catalog-shared";
 import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { saveListingAction } from "./actions";
 import { FeatureSection } from "./FeatureSection";
+import { QuickLandlordDialog } from "./QuickDialogs";
+import { PhotoPicker } from "./PhotoPicker";
+import { Select } from "@/components/admin/Select";
 
 type Props = {
   listing?: ListingDetail;
   landlords: Pick<Landlord, "id" | "full_name" | "reference" | "phone" | "is_active">[];
   faculties: Pick<Faculty, "id" | "name" | "short_name" | "is_active">[];
   features: Feature[];
+  markupPct: number;
 };
 
 const TRUST = [
@@ -20,12 +24,18 @@ const TRUST = [
   ["photos_verified", "Photos vérifiées"], ["landlord_verified", "Bailleur vérifié"],
 ] as const;
 
-export function ListingForm({ listing, landlords, faculties, features }: Props) {
+export function ListingForm({ listing, landlords, faculties, features, markupPct }: Props) {
   const [state, action] = useActionState(saveListingAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
   const [facultyQuery, setFacultyQuery] = useState("");
-  const [photos, setPhotos] = useState(() => [...(listing?.listing_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((photo) => photo.url));
+  // Entered price → price shown to students (entered price + Nestora percentage), updated while typing.
+  const [basePrice, setBasePrice] = useState(() => v.text("price_tnd", listing?.base_price_tnd ?? listing?.price_tnd));
+  const [baseSale, setBaseSale] = useState(() => v.text("sale_price_tnd", listing ? listing.base_sale_price_tnd ?? (listing.base_price_tnd === undefined ? listing.sale_price_tnd : null) : null));
+  const shown = (value: string) => (/^\d+$/.test(value) && Number(value) > 0 ? `${markedUpPrice(Number(value), markupPct)} TND` : "—");
+  const savedPhotos = [...(listing?.listing_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((photo) => photo.url);
+  // "Autre": the exact type is typed in a text field.
+  const [listingType, setListingType] = useState(() => v.text("listing_type", listing?.listing_type ?? "s0"));
 
   const selectedFaculties = v.list("faculties", listing?.listing_universities.map((link) => link.university_id) ?? []);
   const savedFeatures = new Map((listing?.listing_feature_values ?? []).map((item) => [item.feature_id, item.value]));
@@ -40,7 +50,11 @@ export function ListingForm({ listing, landlords, faculties, features }: Props) 
     const term = facultyQuery.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     return faculties.filter((faculty) => !term || `${faculty.short_name ?? ""} ${faculty.name}`.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(term));
   }, [faculties, facultyQuery]);
-  const activeLandlords = landlords.filter((landlord) => landlord.is_active || landlord.id === listing?.landlord_id);
+  // Clients created from the popup are added to the list and selected right away (no reload).
+  const [extraLandlords, setExtraLandlords] = useState<Props["landlords"]>([]);
+  const [landlordId, setLandlordId] = useState(() => v.text("landlord_id", listing?.landlord_id));
+  const [landlordDialog, setLandlordDialog] = useState(false);
+  const activeLandlords = [...landlords, ...extraLandlords].filter((landlord) => landlord.is_active || landlord.id === listing?.landlord_id);
 
   return (
     <form action={action} className="panel form-panel" noValidate>
@@ -49,17 +63,21 @@ export function ListingForm({ listing, landlords, faculties, features }: Props) 
 
       <h3 className="form-section-title">Client et facultés</h3>
       <div className="form-grid">
-        <Field label="Client propriétaire *" name="landlord_id" error={errors.landlord_id}>
-          <select id="landlord_id" name="landlord_id" defaultValue={v.text("landlord_id", listing?.landlord_id)} required>
-            <option value="">Choisir un client…</option>
-            {activeLandlords.map((landlord) => (
-              <option key={landlord.id} value={landlord.id}>{landlord.full_name} · {landlord.phone} ({landlord.reference})</option>
-            ))}
-          </select>
+        <Field label="Client propriétaire *" name="landlord_id" error={errors.landlord_id} wide>
+          <span className="select-with-action">
+            <Select id="landlord_id" name="landlord_id" value={landlordId} onChange={(event) => setLandlordId(event.target.value)} required>
+              <option value="">Choisir un client…</option>
+              {activeLandlords.map((landlord) => (
+                <option key={landlord.id} value={landlord.id}>{landlord.full_name} · {landlord.phone} ({landlord.reference})</option>
+              ))}
+            </Select>
+            <button type="button" className="button-outline" onClick={() => setLandlordDialog(true)}><Plus size={15} aria-hidden="true" />Nouveau client</button>
+          </span>
         </Field>
-        <div className="form-field inline-link">
-          <Link href="/landlords/new" className="table-link" target="_blank"><Plus size={14} aria-hidden="true" />Nouveau client</Link>
-        </div>
+        {landlordDialog && (
+          <QuickLandlordDialog onClose={() => setLandlordDialog(false)}
+            onCreated={(landlord) => { setExtraLandlords((list) => [...list, landlord]); setLandlordId(landlord.id); setLandlordDialog(false); }} />
+        )}
 
         <fieldset className={`form-field wide faculty-picker ${errors.faculties ? "has-error" : ""}`}>
           <legend>Facultés liées * <small>(au moins une)</small></legend>
@@ -87,14 +105,19 @@ export function ListingForm({ listing, landlords, faculties, features }: Props) 
           <input id="title" name="title" defaultValue={v.text("title", listing?.title)} placeholder="Studio lumineux à El Manar 2" required />
         </Field>
         <Field label="Type *" name="listing_type" error={errors.listing_type}>
-          <select id="listing_type" name="listing_type" defaultValue={v.text("listing_type", listing?.listing_type ?? "s0")}>
+          <Select id="listing_type" name="listing_type" value={listingType} onChange={(event) => setListingType(event.target.value)}>
             {LISTING_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-          </select>
+          </Select>
         </Field>
+        {listingType === "other" && (
+          <Field label="Précise le type *" name="listing_type_custom" error={errors.listing_type_custom} hint="Affiché aux étudiants à la place du type.">
+            <input id="listing_type_custom" name="listing_type_custom" maxLength={60} defaultValue={v.text("listing_type_custom", listing?.listing_type_custom)} placeholder="Duplex, villa, chambre chez l’habitant…" autoFocus />
+          </Field>
+        )}
         <Field label="Statut" name="status" error={errors.status} hint="Seules les maisons publiées sont visibles par les étudiants">
-          <select id="status" name="status" defaultValue={v.text("status", listing?.status ?? "draft")}>
+          <Select id="status" name="status" defaultValue={v.text("status", listing?.status ?? "draft")}>
             {LISTING_STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-          </select>
+          </Select>
         </Field>
         <fieldset className={`form-field wide ${errors.gender ? "has-error" : ""}`}>
           <legend>Pour qui ? *</legend>
@@ -130,19 +153,31 @@ export function ListingForm({ listing, landlords, faculties, features }: Props) 
         <Field label="Ville" name="city">
           <input id="city" name="city" defaultValue={v.text("city", listing?.city ?? "Tunis")} />
         </Field>
-        <Field label="Lien Google Maps" name="maps_url" wide>
+        <Field label="Lien Google Maps privé (adresse exacte)" name="private_maps_url" error={errors.private_maps_url} hint="Réservé à l’équipe : jamais affiché aux étudiants.">
+          <input id="private_maps_url" name="private_maps_url" type="url" defaultValue={v.text("private_maps_url", listing?.private_maps_url)} placeholder="https://maps.google.com/…" />
+        </Field>
+        <Field label="Lien affiché aux étudiants" name="maps_url" error={errors.maps_url} hint="Ex. le quartier ou un point proche. Vide = recherche du quartier et de la ville.">
           <input id="maps_url" name="maps_url" type="url" defaultValue={v.text("maps_url", listing?.maps_url)} placeholder="https://maps.google.com/…" />
         </Field>
       </div>
 
       <h3 className="form-section-title">Prix, capacité et disponibilité</h3>
       <div className="form-grid four">
-        <Field label="Prix / mois (TND) *" name="price_tnd" error={errors.price_tnd}>
-          <input id="price_tnd" name="price_tnd" type="number" min={1} defaultValue={v.text("price_tnd", listing?.price_tnd)} required />
+        <Field label="Prix saisi / mois (TND) *" name="price_tnd" error={errors.price_tnd} hint="Prix du propriétaire.">
+          <input id="price_tnd" name="price_tnd" type="number" min={1} value={basePrice} onChange={(event) => setBasePrice(event.target.value)} required />
         </Field>
-        <Field label="Prix soldé (TND)" name="sale_price_tnd" error={errors.sale_price_tnd} hint="Vide = pas de promotion">
-          <input id="sale_price_tnd" name="sale_price_tnd" type="number" min={1} defaultValue={v.text("sale_price_tnd", listing?.sale_price_tnd)} />
+        <div className="form-field computed-price">
+          <label htmlFor="price_shown">Prix affiché (+ {markupPct} %)</label>
+          <output id="price_shown" htmlFor="price_tnd" aria-live="polite">{shown(basePrice)}</output>
+          <p className="field-hint">Calculé automatiquement. C’est le prix utilisé partout sur le site.</p>
+        </div>
+        <Field label="Prix soldé saisi (TND)" name="sale_price_tnd" error={errors.sale_price_tnd} hint="Vide = pas de promotion">
+          <input id="sale_price_tnd" name="sale_price_tnd" type="number" min={1} value={baseSale} onChange={(event) => setBaseSale(event.target.value)} />
         </Field>
+        <div className="form-field computed-price">
+          <label htmlFor="sale_shown">Prix soldé affiché (+ {markupPct} %)</label>
+          <output id="sale_shown" htmlFor="sale_price_tnd" aria-live="polite">{shown(baseSale)}</output>
+        </div>
         <Field label="Disponible dès *" name="available_from" error={errors.available_from}>
           <input id="available_from" name="available_from" type="date" defaultValue={v.text("available_from", listing?.available_from)} required />
         </Field>
@@ -156,21 +191,18 @@ export function ListingForm({ listing, landlords, faculties, features }: Props) 
           <input id="walk_minutes" name="walk_minutes" type="number" min={0} defaultValue={v.text("walk_minutes", listing?.walk_minutes ?? 10)} />
         </Field>
         <Field label="Options 24 h (total)" name="hold_slots_total">
-          <input id="hold_slots_total" name="hold_slots_total" type="number" min={0} defaultValue={v.text("hold_slots_total", listing?.hold_slots_total ?? 3)} />
+          <input id="hold_slots_total" name="hold_slots_total" type="number" min={0} max={3} defaultValue={v.text("hold_slots_total", listing?.hold_slots_total ?? 3)} />
         </Field>
         <Field label="Options 24 h libres" name="hold_slots_available">
-          <input id="hold_slots_available" name="hold_slots_available" type="number" min={0} defaultValue={v.text("hold_slots_available", listing?.hold_slots_available ?? 3)} />
+          <input id="hold_slots_available" name="hold_slots_available" type="number" min={0} max={3} defaultValue={v.text("hold_slots_available", listing?.hold_slots_available ?? 3)} />
         </Field>
-        <div className="form-field checkbox-cell">
-          <Checkbox name="service_included" label="Service Nestora inclus" defaultChecked={v.checked("service_included", listing?.service_included ?? true)} />
-        </div>
       </div>
 
       {featureSection(equipmentKind)}
 
       <h3 className="form-section-title">Confiance</h3>
       <div className="form-grid four">
-        <div className="form-field wide check-grid">
+        <div className="check-grid trust-grid">
           {TRUST.map(([name, label]) => <Checkbox key={name} name={name} label={label} defaultChecked={v.checked(name, listing?.[name])} />)}
         </div>
         <Field label="Housing Confidence (0-100)" name="confidence_score" error={errors.confidence_score}>
@@ -183,23 +215,7 @@ export function ListingForm({ listing, landlords, faculties, features }: Props) 
       {featureSection(highlightKind)}
 
       <h3 className="form-section-title">Photos</h3>
-      <div className={`form-field wide ${errors.photos ? "has-error" : ""}`}>
-        {photos.length > 0 && (
-          <ul className="photo-list">
-            {photos.map((url, index) => (
-              <li key={url}>
-                <input type="hidden" name="keep_photos" value={url} />
-                <span className="thumb large" style={{ backgroundImage: `url('${url}')` }} role="img" aria-label={`Photo ${index + 1}`} />
-                {index === 0 && <span className="photo-cover">Couverture</span>}
-                <button type="button" className="photo-remove" onClick={() => setPhotos(photos.filter((item) => item !== url))} aria-label={`Retirer la photo ${index + 1}`}><X size={14} /></button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <label htmlFor="photos" className="field-label-text">Ajouter des photos</label>
-        <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
-        {errors.photos ? <p className="field-error" role="alert">{errors.photos}</p> : <p className="field-hint">8 photos maximum, 3 Mo chacune. La première est la photo de couverture.</p>}
-      </div>
+      <PhotoPicker saved={savedPhotos} error={errors.photos} />
 
       <div className="form-footer">
         <span />

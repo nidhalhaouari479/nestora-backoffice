@@ -3,8 +3,10 @@ import Link from "next/link";
 import { CalendarDays, House } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
-import { getLandlord } from "@/lib/catalog";
+import { getLandlord, getListingMarkupPct } from "@/lib/catalog";
 import { LandlordForm } from "../LandlordForm";
+import { LandlordTabs } from "../LandlordTabs";
+import { ModePill } from "@/components/landlord/Records";
 
 export const metadata: Metadata = { title: "Modifier le client" };
 
@@ -26,7 +28,8 @@ export default async function EditLandlordPage({ params }: PageProps<"/landlords
           <Link href={`/landlords/${landlord.id}/calendar`} className="button-dark"><CalendarDays size={16} aria-hidden="true" />Calendrier du client</Link>
         </div>
       </div>
-      <LandlordForm landlord={landlord} />
+      <div className="tabs-row"><LandlordTabs id={landlord.id} current="profile" /><ModePill mode={landlord.management_mode ?? "delegated"} /></div>
+      <LandlordForm landlord={landlord} markupPct={await getListingMarkupPct()} />
     </div>
   );
 }

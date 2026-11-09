@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
+import { getListingMarkupPct } from "@/lib/catalog";
 import { LandlordForm } from "../LandlordForm";
 
 export const metadata: Metadata = { title: "Nouveau client" };
@@ -12,10 +13,10 @@ export default async function NewLandlordPage() {
         <div>
           <p className="eyebrow">Clients</p>
           <h2>Nouveau client</h2>
-          <p>Le propriétaire pourra ensuite être associé à une ou plusieurs maisons.</p>
+          <p>Choisis d’abord le type de client avec l’interrupteur : client responsable ou mandat complet Nestora. Le propriétaire pourra ensuite être associé à une ou plusieurs maisons.</p>
         </div>
       </div>
-      <LandlordForm />
+      <LandlordForm markupPct={await getListingMarkupPct()} />
     </div>
   );
 }

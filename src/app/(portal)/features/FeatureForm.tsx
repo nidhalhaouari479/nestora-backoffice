@@ -6,6 +6,7 @@ import { FEATURE_KINDS, type Feature, type FeatureKind } from "@/lib/catalog-sha
 import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { FEATURE_ICONS, FeatureIcon } from "@/components/admin/FeatureIcon";
 import { saveFeatureAction } from "./actions";
+import { Select } from "@/components/admin/Select";
 
 export function FeatureForm({ feature, kind }: { feature?: Feature; kind: FeatureKind }) {
   const [state, action] = useActionState(saveFeatureAction, undefined);
@@ -22,9 +23,9 @@ export function FeatureForm({ feature, kind }: { feature?: Feature; kind: Featur
       <div className="form-grid">
         {!feature && (
           <Field label="Liste *" name="kind" error={errors.kind}>
-            <select id="kind" name="kind" defaultValue={v.text("kind", kind)}>
+            <Select id="kind" name="kind" defaultValue={v.text("kind", kind)}>
               {FEATURE_KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </select>
+            </Select>
           </Field>
         )}
         <Field label="Nom *" name="name" error={errors.name}>

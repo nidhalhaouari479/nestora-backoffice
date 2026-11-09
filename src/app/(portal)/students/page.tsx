@@ -4,6 +4,7 @@ import { CalendarDays, Heart, MailCheck, Search, Users } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { listFaculties } from "@/lib/catalog";
 import { STUDENT_GENDERS, countSignedUpThisWeek, formatDate, genderLabel, listStudents, studentName, studentPhone } from "@/lib/students";
+import { Select } from "@/components/admin/Select";
 
 export const metadata: Metadata = { title: "Étudiants" };
 
@@ -50,19 +51,19 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
             <span className="sr-only">Rechercher</span>
             <input name="q" defaultValue={filters.q} placeholder="Nom, email ou téléphone" />
           </label>
-          <select name="gender" defaultValue={filters.gender} aria-label="Genre">
+          <Select name="gender" defaultValue={filters.gender} aria-label="Genre">
             <option value="">Tous les genres</option>
             {STUDENT_GENDERS.map((gender) => <option key={gender.value} value={gender.value}>{gender.label}</option>)}
-          </select>
-          <select name="university" defaultValue={filters.university} aria-label="Faculté">
+          </Select>
+          <Select name="university" defaultValue={filters.university} aria-label="Faculté">
             <option value="">Toutes les facultés</option>
             {faculties.map((faculty) => <option key={faculty.id} value={faculty.id}>{faculty.short_name || faculty.name}</option>)}
-          </select>
-          <select name="verified" defaultValue={filters.verified} aria-label="Email">
+          </Select>
+          <Select name="verified" defaultValue={filters.verified} aria-label="Email">
             <option value="">Email : tous</option>
             <option value="yes">Email vérifié</option>
             <option value="no">Email non vérifié</option>
-          </select>
+          </Select>
           <button type="submit" className="button-outline">Filtrer</button>
         </form>
 

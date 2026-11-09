@@ -31,6 +31,9 @@ export async function saveLandlordAction(_state: ActionState, formData: FormData
     address: text(formData, "address") || null,
     notes: text(formData, "notes"),
     is_active: formData.get("is_active") === "on",
+    management_mode: text(formData, "management_mode") === "direct" ? "direct" : "delegated",
+    bank_name: text(formData, "bank_name") || null,
+    rib: text(formData, "rib").replace(/\s+/g, " ") || null,
   };
 
   const password = String(formData.get("portal_password") ?? "");
@@ -39,6 +42,11 @@ export async function saveLandlordAction(_state: ActionState, formData: FormData
   if (values.full_name.length < 2) fieldErrors.full_name = "Nom complet obligatoire.";
   if (values.phone.replace(/\D/g, "").length < 8) fieldErrors.phone = "Numéro de téléphone invalide (8 chiffres minimum).";
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) fieldErrors.email = "Adresse email invalide.";
+  if (values.rib && (!/^[\d ]+$/.test(values.rib) || values.rib.replace(/\D/g, "").length !== 20)) fieldErrors.rib = "Le RIB tunisien compte 20 chiffres.";
+  if (values.management_mode === "delegated") {
+    if (!values.rib) fieldErrors.rib = "Obligatoire en mandat complet : Nestora y verse les loyers.";
+    if (!values.bank_name) fieldErrors.bank_name = "Obligatoire en mandat complet.";
+  }
   if (password && password.length < 8) fieldErrors.portal_password = "8 caractères minimum.";
   if (password && !values.email) fieldErrors.email = "L’e-mail est obligatoire pour l’accès au portail client.";
   if (Object.keys(fieldErrors).length) return { error: "Corrige les champs signalés.", fieldErrors, values: keptValues(formData) };

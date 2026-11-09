@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import { Search } from "lucide-react";
+import { requireStaff } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { listActiveLandlords } from "@/lib/catalog";
+import { loadLandlordRecords, studentContacts } from "@/lib/landlord-records";
+import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, money } from "@/lib/landlord-shared";
+import { LeasesTable, TablePanel } from "@/components/landlord/Records";
+import { ContractActions, ContractErrorNotice } from "@/components/landlord/TeamActions";
+import { Flash } from "@/components/admin/Flash";
+import { openLandlordContractsAction } from "../landlords/records-actions";
+import { Select } from "@/components/admin/Select";
+
+export const metadata: Metadata = { title: "Contrats étudiants" };
+
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+// Every lease with a student, for every client.
+export default async function StudentContractsPage({ searchParams }: PageProps<"/student-contracts">) {
+  const staff = await requireStaff("student-contracts");
+  const query = await searchParams;
+  const q = typeof query.q === "string" ? query.q.trim() : "";
+  const status = typeof query.status === "string" ? query.status : "all";
+  const mode = typeof query.mode === "string" ? query.mode : "all";
+  const canManage = staff.permissions.includes("landlords.manage");
+
+  const [records, landlords] = await Promise.all([loadLandlordRecords(await createSupabaseServerClient(), null), listActiveLandlords()]);
+  const term = normalize(q);
+  const leases = records.leases.filter((lease) =>
+    (status === "all" || lease.status === status)
+    && (mode === "all" || lease.collected_by === mode)
+    && (!term || normalize(`${lease.reference} ${lease.student_name} ${lease.student_phone} ${lease.listing_title} ${lease.landlord_name}`).includes(term)));
+  const contacts = await studentContacts(leases.map((lease) => lease.student_id ?? ""), "direct");
+  const active = records.leases.filter((lease) => lease.status === "active");
+  const returnTo = `/student-contracts?${new URLSearchParams({ q, status, mode }).toString()}`;
+
+  const kpis = [
+    { tone: "green", label: "En vigueur", value: active.length, hint: `${money(active.reduce((sum, lease) => sum + lease.monthly_rent_tnd, 0))} de loyers / mois` },
+    { tone: "yellow", label: "Clients responsables", value: active.filter((lease) => lease.collected_by === "direct").length, hint: "Loyer encaissé par le client" },
+    { tone: "blue", label: "Mandat Nestora", value: active.filter((lease) => lease.collected_by === "delegated").length, hint: "Loyer encaissé par Nestora" },
+    { tone: "sand", label: "Brouillons", value: records.leases.filter((lease) => lease.status === "draft").length, hint: "À finaliser et signer" },
+  ];
+
+  return (
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Contrats & finances</p>
+          <h2>Contrats étudiants</h2>
+          <p>Tous les contrats de location signés avec les étudiants, pour tous les clients.</p>
+        </div>
+        {canManage && landlords.length > 0 && (
+          <form action={openLandlordContractsAction} className="table-filters">
+            <Select name="landlord_id" aria-label="Client du nouveau contrat" required defaultValue="">
+              <option value="" disabled>Choisir le client…</option>
+              {landlords.filter((landlord) => landlord.is_active).map((landlord) => <option key={landlord.id} value={landlord.id}>{landlord.full_name} · {landlord.reference}</option>)}
+            </Select>
+            <button type="submit" className="button-dark">Nouveau contrat</button>
+          </form>
+        )}
+      </div>
+      <Flash saved={query.saved} />
+      <ContractErrorNotice error={query.error} />
+      {records.missingTables && <p className="notice notice-error flash" role="alert">Contrats indisponibles : applique la migration 202611090006_landlord_management_modes.sql.</p>}
+
+      <ul className="kpi-grid kpi-4">
+        {kpis.map((kpi) => <li key={kpi.label} className={`kpi kpi-${kpi.tone}`}><p>{kpi.label}</p><strong>{kpi.value}</strong><small>{kpi.hint}</small></li>)}
+      </ul>
+
+      <section className="panel table-panel">
+        <form className="table-filters" role="search">
+          <label className="filter-search">
+            <Search size={16} aria-hidden="true" />
+            <span className="sr-only">Rechercher</span>
+            <input name="q" defaultValue={q} placeholder="Étudiant, téléphone, maison, client ou référence" />
+          </label>
+          <Select name="status" defaultValue={status} aria-label="Statut">
+            <option value="all">Tous les statuts</option>
+            {CONTRACT_STATUS_VALUES.map((value) => <option key={value} value={value}>{CONTRACT_STATUS[value].label}</option>)}
+          </Select>
+          <Select name="mode" defaultValue={mode} aria-label="Type de client">
+            <option value="all">Tous les types</option>
+            <option value="direct">Client responsable</option>
+            <option value="delegated">Mandat Nestora</option>
+          </Select>
+          <button type="submit" className="button-outline">Filtrer</button>
+        </form>
+      </section>
+
+      <TablePanel title="Contrats" hint="Coordonnées complètes des étudiants (vue équipe)." count={leases.length}
+        empty={q || status !== "all" || mode !== "all" ? "Aucun contrat ne correspond à ces filtres." : "Aucun contrat étudiant pour le moment."}>
+        <LeasesTable leases={leases} contacts={contacts} showClient
+          action={canManage ? (lease) => <ContractActions kind="lease" landlordId={lease.landlord_id} id={lease.id} status={lease.status} returnTo={returnTo} hasDocument={Boolean(lease.document_url)} /> : undefined} />
+      </TablePanel>
+    </div>
+  );
+}

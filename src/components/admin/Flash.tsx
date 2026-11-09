@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   deleted: "Supprimé.",
   confirmed: "Visite confirmée.",
   cancelled: "Demande annulée.",
+  completed: "Visite marquée comme effectuée.",
 };
 
 // Confirmation shown as a toast after a redirect (?saved=created|updated|…), then removed from the URL.

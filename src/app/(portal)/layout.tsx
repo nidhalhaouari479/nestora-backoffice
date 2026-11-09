@@ -24,7 +24,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
       brandSubtitle="Ops"
       logoutHref="/api/auth/logout"
       fallbackTitle="Nestora Ops"
-      notifications={{ count: counts.urgent, href: "/actions", label: "Actions urgentes" }}
+      notifications={{ count: counts.urgent, href: "/workspace", label: "Actions urgentes" }}
       searchPermissions={staff.permissions}
     >
       {children}

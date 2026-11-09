@@ -53,7 +53,7 @@ export async function listListings({ q = "", status = "all", landlord = "", facu
   const supabase = await createSupabaseServerClient();
   const facultyJoin = faculty ? "listing_universities!inner" : "listing_universities";
   let query = supabase.from("listings")
-    .select(`id, slug, title, listing_type, neighborhood, city, price_tnd, status, available_places, updated_at,
+    .select(`*,
       landlords(id, full_name), ${facultyJoin}(university_id, universities(short_name, name)), listing_photos(url, sort_order)`)
     .order("updated_at", { ascending: false }).limit(200);
   if (status !== "all") query = query.eq("status", status);
@@ -71,7 +71,10 @@ export async function getListing(id: string) {
   const { data } = await supabase.from("listings")
     .select("*, listing_universities(university_id), listing_photos(url, alt, position, sort_order), listing_feature_values(feature_id, value)")
     .eq("id", id).maybeSingle();
-  return data as ListingDetail | null;
+  if (!data) return null;
+  // Private address (team only). Missing before migration 202611090011: ignored.
+  const { data: privateInfo } = await supabase.from("listing_private_info").select("private_maps_url").eq("listing_id", id).maybeSingle();
+  return { ...(data as ListingDetail), private_maps_url: (privateInfo as { private_maps_url: string | null } | null)?.private_maps_url ?? null };
 }
 
 export async function listFeatures(kind?: string) {
@@ -87,4 +90,11 @@ export async function getFeature(id: string) {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.from("listing_features").select("*").eq("id", id).maybeSingle();
   return data as Feature | null;
+}
+
+// Nestora percentage added to every house price (Réglages). 0 before migration 202611090007.
+export async function getListingMarkupPct() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("app_settings").select("*").eq("id", true).maybeSingle();
+  return Number((data as { listing_markup_pct?: number } | null)?.listing_markup_pct ?? 0);
 }

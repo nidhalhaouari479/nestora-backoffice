@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CalendarClock, Check, Loader2 } from "lucide-react";
 import { notify } from "@/components/FeedbackHost";
 import { CALENDAR_HOURS, formatHour } from "@/lib/calendar-shared";
+import { Select } from "@/components/admin/Select";
 
 export type ChooserProposal = { date: string; start: string; end: string; free: boolean };
 export type ChooserResult = { ok: true; message: string } | { ok: false; error: string };
@@ -82,9 +83,9 @@ export function VisitChooser({ visitId, proposals, minDate, maxDate, action, com
           </label>
           <label className="form-field">
             <span className="field-label-text">Heure</span>
-            <select value={otherHour} onChange={(event) => setOtherHour(event.target.value)}>
+            <Select value={otherHour} onChange={(event) => setOtherHour(event.target.value)}>
               {CALENDAR_HOURS.map((hour) => <option key={hour} value={hour}>{formatHour(hour)} – {formatHour(hour + 1)}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
       )}

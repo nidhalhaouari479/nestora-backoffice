@@ -2,12 +2,7 @@ import Link from "next/link";
 import type { OpsTask, Tone } from "@/lib/ops";
 
 const KIND_ROUTES: Record<string, string> = {
-  payment: "/payments",
   visit: "/visits",
-  contract: "/contracts",
-  hold: "/holds",
-  availability: "/availability",
-  follow_up: "/rent",
 };
 
 export function TonePill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
@@ -26,7 +21,7 @@ export function TaskList({ tasks, withAction = false, emptyLabel }: { tasks: Ops
             <small>{task.detail}</small>
           </div>
           <TonePill tone={task.tone}>{task.status_label}</TonePill>
-          {withAction && <Link href={KIND_ROUTES[task.kind] ?? "/actions"} className="task-action">{task.action_label} →</Link>}
+          {withAction && KIND_ROUTES[task.kind] && <Link href={KIND_ROUTES[task.kind]} className="task-action">{task.action_label} →</Link>}
         </li>
       ))}
     </ul>

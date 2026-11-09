@@ -8,7 +8,7 @@ import { Flash } from "@/components/admin/Flash";
 import { VisitChooser } from "@/components/visits/VisitChooser";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { slotFreeness, visitWindow } from "@/lib/client-portal";
-import { cancelVisitAction, chooseVisitSlotAction } from "./actions";
+import { cancelVisitAction, chooseVisitSlotAction, completeVisitAction } from "./actions";
 
 export const metadata: Metadata = { title: "Visites" };
 
@@ -94,6 +94,13 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                       <td className="nowrap">{formatDate(visit.created_at, true)}</td>
                       <td className="table-actions">
                         <div className="action-stack">
+                          {visit.status === "confirmed" && (
+                            <form action={completeVisitAction} className="inline-form">
+                              <input type="hidden" name="id" value={visit.id} />
+                              <input type="hidden" name="filter" value={filter} />
+                              <button type="submit" className="table-link">Visite effectuée</button>
+                            </form>
+                          )}
                           {(pending || visit.status === "confirmed") && (
                             <form action={cancelVisitAction} className="inline-form">
                               <input type="hidden" name="id" value={visit.id} />

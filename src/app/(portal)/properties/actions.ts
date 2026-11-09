@@ -5,13 +5,14 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { audit } from "@/lib/auth/audit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, featureKind, slugify } from "@/lib/catalog";
 import { formValues, type ActionState } from "@/lib/forms";
 import { uploadPhoto, validatePhoto } from "@/lib/storage";
 
 const MAX_PHOTOS = 8;
 const BOOLEAN_FIELDS = [
-  "service_included", "verified_onsite", "address_verified", "photos_verified", "landlord_verified",
+  "verified_onsite", "address_verified", "photos_verified", "landlord_verified",
 ] as const;
 
 function text(formData: FormData, key: string) {
@@ -30,6 +31,9 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
 
   const title = text(formData, "title");
   const listingType = text(formData, "listing_type");
+  const customType = listingType === "other" ? text(formData, "listing_type_custom") : "";
+  const publicMaps = text(formData, "maps_url");
+  const privateMaps = text(formData, "private_maps_url");
   const status = text(formData, "status") || "draft";
   const landlordId = text(formData, "landlord_id");
   const faculties = formData.getAll("faculties").map(String).filter(Boolean);
@@ -40,7 +44,8 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   const places = integer(formData, "available_places") ?? 1;
   const walk = integer(formData, "walk_minutes") ?? 10;
   const score = integer(formData, "confidence_score");
-  const holdTotal = integer(formData, "hold_slots_total") ?? 3;
+  // 3 students at most can hold a house at the same time (enforced by the database too).
+  const holdTotal = Math.min(Math.max(integer(formData, "hold_slots_total") ?? 3, 0), 3);
   const availableFrom = text(formData, "available_from");
   const keptPhotos = formData.getAll("keep_photos").map(String).filter(Boolean);
   const newPhotos = formData.getAll("photos").filter((file): file is File => file instanceof File && file.size > 0);
@@ -59,6 +64,9 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   if (title.length < 3) fieldErrors.title = "Titre obligatoire (3 caractères minimum).";
   if (!LISTING_TYPES.some((type) => type.value === listingType)) fieldErrors.listing_type = "Choisis un type de logement.";
   if (!LISTING_STATUSES.some((item) => item.value === status)) fieldErrors.status = "Statut invalide.";
+  if (listingType === "other" && (customType.length < 2 || customType.length > 60)) fieldErrors.listing_type_custom = "Précise le type (2 à 60 caractères).";
+  if (publicMaps && !/^https?:\/\/\S+$/i.test(publicMaps)) fieldErrors.maps_url = "Lien http(s) invalide.";
+  if (privateMaps && !/^https?:\/\/\S+$/i.test(privateMaps)) fieldErrors.private_maps_url = "Lien http(s) invalide.";
   if (!landlordId) fieldErrors.landlord_id = "Choisis le client propriétaire de la maison.";
   if (faculties.length === 0) fieldErrors.faculties = "Choisis au moins une faculté.";
   if (!text(formData, "neighborhood")) fieldErrors.neighborhood = "Quartier obligatoire.";
@@ -106,7 +114,7 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
     capacity,
     available_places: places,
     hold_slots_total: holdTotal,
-    hold_slots_available: integer(formData, "hold_slots_available") ?? holdTotal,
+    hold_slots_available: Math.min(Math.max(integer(formData, "hold_slots_available") ?? holdTotal, 0), holdTotal),
     available_from: availableFrom,
     status,
     confidence_score: score === null ? "" : score,
@@ -122,6 +130,18 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   if (error) {
     // Messages raised by admin_save_listing are already in French.
     return fail(error.code === "23514" || error.code === "P0002" ? error.message : "Enregistrement impossible. Vérifie tes droits et réessaie.");
+  }
+
+  // Fields outside admin_save_listing (migration 202611090011): custom type (public) and exact address (team only).
+  // properties.manage was checked above, so the service role is used.
+  const admin = getSupabaseAdmin();
+  const listingId = savedId as string;
+  const [typeResult, privateResult] = await Promise.all([
+    admin.from("listings").update({ listing_type_custom: customType || null } as never).eq("id", listingId),
+    admin.from("listing_private_info").upsert({ listing_id: listingId, private_maps_url: privateMaps || null, updated_at: new Date().toISOString(), updated_by: staff.userId } as never),
+  ]);
+  if (typeResult.error || privateResult.error) {
+    return fail("Maison enregistrée, mais le type « Autre » ou le lien privé n’ont pas pu l’être : applique la migration 202611090011 puis réenregistre.");
   }
 
   await audit(id ? "listing_updated" : "listing_created", staff.userId, "properties", { listing_id: savedId, faculties, landlord_id: landlordId });

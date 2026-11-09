@@ -4,6 +4,7 @@ import { Plus, Search } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { LISTING_STATUSES, listActiveLandlords, listFaculties, listListings, listingStatus, listingTypeLabel } from "@/lib/catalog";
 import { Flash } from "@/components/admin/Flash";
+import { Select } from "@/components/admin/Select";
 
 export const metadata: Metadata = { title: "Maisons" };
 
@@ -43,20 +44,20 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/prope
             <span className="sr-only">Rechercher</span>
             <input name="q" defaultValue={filters.q} placeholder="Titre ou quartier" />
           </label>
-          <select name="status" defaultValue={filters.status} aria-label="Statut">
+          <Select name="status" defaultValue={filters.status} aria-label="Statut">
             <option value="all">Tous les statuts</option>
             {LISTING_STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-          </select>
+          </Select>
           {canSeeLandlords && (
-            <select name="landlord" defaultValue={filters.landlord} aria-label="Client">
+            <Select name="landlord" defaultValue={filters.landlord} aria-label="Client">
               <option value="">Tous les clients</option>
               {landlords.map((landlord) => <option key={landlord.id} value={landlord.id}>{landlord.full_name}</option>)}
-            </select>
+            </Select>
           )}
-          <select name="faculty" defaultValue={filters.faculty} aria-label="Faculté">
+          <Select name="faculty" defaultValue={filters.faculty} aria-label="Faculté">
             <option value="">Toutes les facultés</option>
             {faculties.map((faculty) => <option key={faculty.id} value={faculty.id}>{faculty.short_name ?? faculty.name}</option>)}
-          </select>
+          </Select>
           <button type="submit" className="button-outline">Filtrer</button>
         </form>
 
@@ -77,7 +78,7 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/prope
                       <td>
                         <span className="cell-with-thumb">
                           <span className="thumb" style={cover ? { backgroundImage: `url('${cover.url}')` } : undefined} aria-hidden="true" />
-                          <span><strong>{listing.title}</strong><small>{listingTypeLabel(listing.listing_type)} · {listing.neighborhood}</small></span>
+                          <span><strong>{listing.title}</strong><small>{listingTypeLabel(listing.listing_type, listing.listing_type_custom)} · {listing.neighborhood}</small></span>
                         </span>
                       </td>
                       <td>{listing.landlords?.full_name ?? <span className="pill pill-danger">Sans client</span>}</td>
@@ -86,7 +87,7 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/prope
                           {listing.listing_universities.map((link) => <span key={link.university_id} className="tag">{link.universities?.short_name ?? link.universities?.name ?? link.university_id}</span>)}
                         </span>
                       </td>
-                      <td className="nowrap">{listing.price_tnd} TND</td>
+                      <td className="nowrap"><strong>{listing.price_tnd} TND</strong>{listing.base_price_tnd !== undefined && listing.base_price_tnd !== listing.price_tnd && <small>Saisi : {listing.base_price_tnd} TND</small>}</td>
                       <td>{listing.available_places}</td>
                       <td><span className={`pill pill-${status.tone}`}>{status.label}</span></td>
                       <td className="table-actions">{canManage && <Link href={`/properties/${listing.id}`} className="table-link">Modifier</Link>}</td>

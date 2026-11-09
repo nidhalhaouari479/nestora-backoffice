@@ -8,13 +8,14 @@ import { addDays } from "@/lib/calendar-shared";
 export type ClientHouse = {
   id: string; title: string; neighborhood: string; city: string; status: string;
   price_tnd: number; capacity: number; available_places: number; cover: string | null;
+  base_price_tnd?: number; // prix saisi ; price_tnd = prix affiché aux étudiants (+ pourcentage Nestora)
 };
 export type ClientVisit = {
   id: string; reference: string; status: string; listing_id: string; listing_title: string; student_first_name: string;
   proposed_slots: { date: string; start: string; end: string }[];
   confirmed_date: string | null; slot_start: string; slot_end: string; created_at: string;
 };
-export type ClientTenant = { id: string; reference: string; student_name: string; status: string; listing_id: string; listing_title: string; created_at: string };
+export type ClientTenant = { id: string; reference: string; student_id: string | null; student_name: string; status: string; listing_id: string; listing_title: string; created_at: string };
 
 export const PENDING_VISIT = ["requested", "slot_confirmation"];
 export const TENANT_ACTIVE = ["contract", "move_in"];
@@ -38,11 +39,12 @@ export const LISTING_STATUS: Record<string, { label: string; tone: string }> = {
 
 export async function listClientHouses(landlordId: string): Promise<ClientHouse[]> {
   const { data, error } = await getSupabaseAdmin().from("listings")
-    .select("id, title, neighborhood, city, status, price_tnd, capacity, available_places, listing_photos(url, sort_order)")
+    .select("*, listing_photos(url, sort_order)")
     .eq("landlord_id", landlordId).order("title");
   if (error) throw new Error(`listings: ${error.message}`);
   return ((data ?? []) as (Omit<ClientHouse, "cover"> & { listing_photos: { url: string; sort_order: number }[] })[]).map(({ listing_photos, ...house }) => ({
-    ...house,
+    id: house.id, title: house.title, neighborhood: house.neighborhood, city: house.city, status: house.status,
+    price_tnd: house.price_tnd, base_price_tnd: house.base_price_tnd, capacity: house.capacity, available_places: house.available_places,
     cover: [...(listing_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.url ?? null,
   }));
 }
@@ -80,7 +82,7 @@ export async function listClientTenants(landlordId: string): Promise<ClientTenan
   const titles = await houseIds(landlordId);
   if (titles.size === 0) return [];
   const { data, error } = await getSupabaseAdmin().from("rental_cases")
-    .select("id, reference, student_name, status, listing_id, created_at")
+    .select("id, reference, student_id, student_name, status, listing_id, created_at")
     .in("listing_id", [...titles.keys()]).neq("status", "cancelled").order("created_at", { ascending: false });
   if (error) throw new Error(`rental_cases: ${error.message}`);
   return ((data ?? []) as Omit<ClientTenant, "listing_title">[]).map((row) => ({ ...row, listing_title: titles.get(row.listing_id) ?? "Maison" }));

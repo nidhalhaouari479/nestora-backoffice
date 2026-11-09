@@ -37,7 +37,6 @@ export default async function CommandCenterPage() {
           <p>Les priorités opérationnelles de la journée, sans bruit inutile.</p>
         </div>
         <div className="page-actions">
-          <Link href="/reservations" className="button-outline"><Plus size={16} aria-hidden="true" />Créer un dossier</Link>
           {canCreateProperty && <Link href="/properties" className="button-dark"><Plus size={16} aria-hidden="true" />Nouveau bien</Link>}
         </div>
       </div>
@@ -60,7 +59,6 @@ export default async function CommandCenterPage() {
               <h3 id="queue-title">À traiter maintenant</h3>
               <p>File unifiée par urgence, SLA et impact client.</p>
             </div>
-            <Link href="/actions">Ouvrir toute la file</Link>
           </header>
           <TaskList tasks={tasks} emptyLabel="Rien à traiter pour le moment." />
         </section>

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { loginAction } from "../actions";
+import { PasswordInput } from "@/components/admin/PasswordInput";
 
 export function LoginForm({ initialError }: { initialError?: string }) {
   const [state, formAction, isPending] = useActionState(loginAction, initialError ? { error: initialError } : undefined);
@@ -16,7 +17,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       </label>
       <label className="field">
         <span>Mot de passe</span>
-        <input name="password" type="password" autoComplete="current-password" placeholder="••••••••••••" required />
+        <PasswordInput name="password" autoComplete="current-password" placeholder="••••••••••••" required />
       </label>
       <div className="field-row">
         <label className="checkbox">

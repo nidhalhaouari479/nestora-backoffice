@@ -107,3 +107,36 @@ export async function getStudent(id: string) {
   if (error) throw new Error(`staff_get_student: ${error.message}`);
   return data as StudentDetail | null;
 }
+
+// Profile change history (name, phone, faculty, password…) — written by database triggers.
+export type ProfileChange = {
+  id: string;
+  field: string;
+  old_value: string | null;
+  new_value: string | null;
+  changed_by_role: "student" | "staff" | "system";
+  changed_by_name: string | null;
+  created_at: string;
+};
+
+export const PROFILE_FIELD_LABELS: Record<string, string> = {
+  first_name: "Prénom",
+  last_name: "Nom",
+  phone: "Téléphone",
+  gender: "Genre",
+  preferred_channel: "Canal préféré",
+  university_id: "Faculté",
+  email: "E-mail",
+  password: "Mot de passe",
+};
+
+// Empty list when the migration 202611090004 is not applied yet.
+export async function getProfileChanges(profileId: string) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("staff_student_profile_changes", { p_profile_id: profileId } as never);
+  if (error) {
+    console.warn(`[students] staff_student_profile_changes: ${error.message}`);
+    return [] as ProfileChange[];
+  }
+  return (data ?? []) as ProfileChange[];
+}

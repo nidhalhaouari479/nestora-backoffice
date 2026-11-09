@@ -38,7 +38,8 @@ export default async function ClientHousesPage() {
                     <div><strong>{house.title}</strong><small>{house.neighborhood}, {house.city}</small></div>
                     <span className={`pill pill-${status.tone}`}>{status.label}</span>
                   </div>
-                  <p className="house-price">{money.format(house.price_tnd)} DT <small>/ mois</small></p>
+                  <p className="house-price">{money.format(house.price_tnd)} DT <small>/ mois · prix affiché aux étudiants</small></p>
+                  {house.base_price_tnd !== undefined && house.base_price_tnd !== house.price_tnd && <p className="house-base-price">Ton prix : {money.format(house.base_price_tnd)} DT / mois</p>}
                   <dl className="house-stats">
                     <div><dt>Places libres</dt><dd>{house.available_places}/{house.capacity}</dd></div>
                     <div><dt>Visites à traiter</dt><dd>{pending}</dd></div>

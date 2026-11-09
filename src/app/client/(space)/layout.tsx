@@ -24,12 +24,20 @@ export default async function ClientSpaceLayout({ children }: LayoutProps<"/clie
         { href: "/client/locataires", label: "Mes locataires", icon: "users" },
       ],
     },
+    {
+      label: "Gestion",
+      items: [
+        { href: "/client/finances", label: "Finances", icon: "card" },
+        { href: "/client/contrat", label: "Contrat Nestora", icon: "scroll" },
+        { href: "/client/contrats-etudiants", label: "Contrats étudiants", icon: "file" },
+      ],
+    },
   ];
 
   return (
     <PortalShell
       groups={groups}
-      user={{ name: account.fullName, roleLabel: account.companyName ?? `Client · ${account.reference}` }}
+      user={{ name: account.fullName, roleLabel: `${account.mode === "direct" ? "Client responsable" : "Mandat Nestora"} · ${account.companyName ?? account.reference}` }}
       today={formatToday()}
       brandSubtitle="Espace client"
       logoutHref="/api/auth/logout?to=client"

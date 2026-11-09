@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { listingStatus } from "@/lib/catalog";
-import { CASE_STATUSES, HOLD_STATUSES, VISIT_STATUSES, formatDate, genderLabel, getStudent, studentName, studentPhone } from "@/lib/students";
+import { CASE_STATUSES, HOLD_STATUSES, PROFILE_FIELD_LABELS, VISIT_STATUSES, formatDate, genderLabel, getProfileChanges, getStudent, studentName, studentPhone } from "@/lib/students";
 
 export const metadata: Metadata = { title: "Fiche étudiant" };
 
@@ -36,6 +36,9 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
   const student = await getStudent(id);
   if (!student) notFound();
   const { profile, favorites, visits, holds, cases } = student;
+  const changes = await getProfileChanges(id);
+  const display = (field: string, value: string | null) =>
+    field === "gender" ? genderLabel(value) : field === "preferred_channel" ? (value === "sms" ? "SMS" : value === "whatsapp" ? "WhatsApp" : value) : value;
 
   const info: [string, ReactNode][] = [
     ["Prénom", profile.first_name || "—"],
@@ -138,6 +141,24 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
                 <td><Pill status={CASE_STATUSES[item.status]} />{item.needs_action && <small>Action requise</small>}</td>
                 <td>{item.is_complete ? "Oui" : "Non"}</td>
                 <td className="nowrap">{formatDate(item.created_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <Section title="Historique des modifications" hint="Changements de coordonnées et de mot de passe, par l’étudiant ou l’équipe. La valeur du mot de passe n’est jamais conservée."
+        count={changes.length} empty="Aucune modification depuis l’inscription.">
+        <table className="data-table">
+          <thead><tr><th>Date</th><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th><th>Par</th></tr></thead>
+          <tbody>
+            {changes.map((change) => (
+              <tr key={change.id}>
+                <td className="nowrap">{formatDate(change.created_at, true)}</td>
+                <td><strong>{PROFILE_FIELD_LABELS[change.field] ?? change.field}</strong></td>
+                <td>{change.field === "password" ? "••••••" : display(change.field, change.old_value) || "—"}</td>
+                <td>{change.field === "password" ? "Modifié" : display(change.field, change.new_value) || "—"}</td>
+                <td>{change.changed_by_role === "staff" ? `Équipe · ${change.changed_by_name ?? "—"}` : change.changed_by_role === "student" ? "L’étudiant" : "Système"}</td>
               </tr>
             ))}
           </tbody>

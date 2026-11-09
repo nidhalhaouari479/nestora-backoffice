@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { formatTime, getWorkspace } from "@/lib/ops";
 import { TaskList } from "@/components/portal/TaskList";
@@ -32,9 +30,6 @@ export default async function WorkspacePage() {
           <h2>Mon espace de travail</h2>
           <p>Tout ce qui t’est assigné aujourd’hui, sans bruit inutile.</p>
         </div>
-        <div className="page-actions">
-          <Link href="/actions" className="button-dark wide"><Plus size={16} aria-hidden="true" />Créer une tâche</Link>
-        </div>
       </div>
 
       <ul className="kpi-grid kpi-4">
@@ -54,7 +49,6 @@ export default async function WorkspacePage() {
               <h3 id="priority-title">Ma priorité maintenant</h3>
               <p>Triée par impact étudiant, argent et délai.</p>
             </div>
-            <Link href="/actions">Ouvrir ma file →</Link>
           </header>
           <TaskList tasks={tasks} withAction emptyLabel="Aucune tâche ne t’est assignée pour le moment." />
         </section>

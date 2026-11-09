@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { Loader2 } from "lucide-react";
 import { clientLoginAction } from "../../actions";
+import { PasswordInput } from "@/components/admin/PasswordInput";
 
 export function ClientLoginForm() {
   const [state, formAction, isPending] = useActionState(clientLoginAction, undefined);
@@ -14,7 +15,7 @@ export function ClientLoginForm() {
       </label>
       <label className="field">
         <span>Mot de passe</span>
-        <input name="password" type="password" autoComplete="current-password" placeholder="••••••••" required />
+        <PasswordInput name="password" autoComplete="current-password" placeholder="••••••••" required />
       </label>
       {state?.error && <p className="notice notice-error" role="alert">{state.error}</p>}
       <button className="button-primary" type="submit" disabled={isPending}>
