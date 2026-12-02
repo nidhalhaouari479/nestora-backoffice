@@ -43,7 +43,7 @@ export async function loadLandlordRecords(db: Db, landlordId: string | null, opt
   return {
     missingTables,
     contracts: contractRows.map(({ landlords, ...row }) => ({
-      ...row, ...ref({ landlords }), commission_rate: Number(row.commission_rate), document_url: doc(row),
+      ...row, ...ref({ landlords }), commission_rate: Number(row.commission_rate), client_commission_rate: Number(row.client_commission_rate ?? 0), document_url: doc(row),
     })),
     leases: leaseRows.map(({ listings, landlords, ...row }) => ({ ...row, ...ref({ landlords }), listing_title: listings?.title ?? "Maison", document_url: doc(row) })),
     statements: ((statements.data ?? []) as StatementRow[]).map(({ lease_contracts: lease, landlords, ...row }) => ({
@@ -52,6 +52,10 @@ export async function loadLandlordRecords(db: Db, landlordId: string | null, opt
       commission_rate: Number(row.commission_rate),
       commission_tnd: Number(row.commission_tnd),
       net_to_landlord_tnd: Number(row.net_to_landlord_tnd),
+      client_commission_rate: Number(row.client_commission_rate ?? 0),
+      client_commission_tnd: Number(row.client_commission_tnd ?? 0),
+      partner_discount_pct: Number(row.partner_discount_pct ?? 0),
+      partner_discount_tnd: Number(row.partner_discount_tnd ?? 0),
       lease_reference: lease?.reference ?? "—",
       listing_title: lease?.listings?.title ?? "Maison",
       student_name: lease?.student_name ?? "Étudiant",

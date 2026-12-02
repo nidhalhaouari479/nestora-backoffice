@@ -5,12 +5,13 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { audit } from "@/lib/auth/audit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { logContractEvent } from "@/lib/contract-events";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { formValues, type ActionState } from "@/lib/forms";
 import { getListingMarkupPct } from "@/lib/catalog";
 import { markedUpPrice } from "@/lib/catalog-shared";
 import { contractFile, removeContractDocument, uploadContractDocument, validateContractDocument } from "@/lib/storage";
-import { CONTRACT_STATUS_VALUES, nextStatementStep, type ContractStatus, type LandlordMode, type StatementStatus } from "@/lib/landlord-shared";
+import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, type ContractStatus, type LandlordMode } from "@/lib/landlord-shared";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -36,7 +37,7 @@ async function landlordOf(id: string) {
   return data as { id: string; management_mode: LandlordMode } | null;
 }
 
-// Team pages that list every client send return_to (e.g. /finance-direct?month=2026-11) to come back to them.
+// Team pages that list every client send return_to (e.g. /rents?m=2026-11) to come back to them.
 function returnPath(formData: FormData, fallback: string) {
   const target = text(formData, "return_to");
   return target.startsWith("/") && !target.startsWith("//") ? target : fallback;
@@ -100,6 +101,7 @@ export async function createLandlordContractAction(_state: ActionState, formData
     return { error: "Création du contrat impossible. Vérifie que les migrations 202611090006 et 202611090010 sont appliquées.", values: formValues(formData) };
   }
 
+  await logContractEvent("client", (data as { id: string }).id, `Contrat créé ${values.status === "active" ? "et mis en vigueur" : "en brouillon"}`, staff);
   await audit("landlord_contract_saved", staff.userId, "landlords", { landlord_id: landlord.id, contract_id: (data as { id: string }).id, status: values.status });
   done(landlord.id, "contracts", "created");
 }
@@ -115,6 +117,7 @@ export async function updateLandlordContractStatusAction(formData: FormData) {
     await supabase.from("landlord_contracts").update({ status: "ended" } as never).eq("landlord_id", landlordId).eq("status", "active").neq("id", id);
   }
   await supabase.from("landlord_contracts").update({ status } as never).eq("id", id).eq("landlord_id", landlordId);
+  await logContractEvent("client", id, `Statut changé : ${CONTRACT_STATUS[status].label}`, staff);
   await audit("landlord_contract_saved", staff.userId, "landlords", { landlord_id: landlordId, contract_id: id, status });
   done(landlordId, "contracts", "updated", formData);
 }
@@ -124,8 +127,6 @@ export async function updateLandlordContractStatusAction(formData: FormData) {
 // ---------------------------------------------------------------------------
 export async function createLeaseContractAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const staff = await requirePermission("landlords.manage", "landlords");
-  const landlord = await landlordOf(text(formData, "landlord_id"));
-  if (!landlord) return { error: "Client introuvable." };
   const fail = (error: string, fieldErrors?: Record<string, string>) => ({ error, fieldErrors, values: formValues(formData) });
 
   const supabase = await createSupabaseServerClient();
@@ -149,6 +150,17 @@ export async function createLeaseContractAction(_state: ActionState, formData: F
       if (p) studentPhone = `${p.phone_country_code} ${p.phone_number}`;
     }
   }
+
+  // From the "Contrats étudiants" page no client is sent: it is the owner of the chosen house.
+  let landlordId = text(formData, "landlord_id");
+  if (!landlordId && listingId) {
+    const { data } = await supabase.from("listings").select("landlord_id").eq("id", listingId).maybeSingle();
+    landlordId = (data as { landlord_id: string | null } | null)?.landlord_id ?? "";
+    if (!landlordId) return fail("Cette maison n’est associée à aucun client.", { listing_id: "Associe d’abord cette maison à un client." });
+  }
+  if (!landlordId) return fail("Corrige les champs signalés.", { listing_id: "Choisis la maison." });
+  const landlord = await landlordOf(landlordId);
+  if (!landlord) return { error: "Client introuvable." };
 
   const values = {
     listing_id: listingId,
@@ -197,8 +209,9 @@ export async function createLeaseContractAction(_state: ActionState, formData: F
     return fail(error?.message.includes("listing_not_owned") ? "Cette maison n’appartient pas à ce client." : "Création du contrat impossible. Vérifie que la migration 202611090006 est appliquée.");
   }
 
+  await logContractEvent("lease", (data as { id: string }).id, `Contrat créé ${values.status === "active" ? "et mis en vigueur" : "en brouillon"}`, staff);
   await audit("lease_contract_saved", staff.userId, "landlords", { landlord_id: landlord.id, lease_id: (data as { id: string }).id, status: values.status });
-  done(landlord.id, "contracts", "created");
+  done(landlord.id, "contracts", "created", formData);
 }
 
 export async function updateLeaseStatusAction(formData: FormData) {
@@ -209,6 +222,7 @@ export async function updateLeaseStatusAction(formData: FormData) {
   const supabase = await createSupabaseServerClient();
   if (status === "active" && !(await hasDocument("lease_contracts", id))) missingDocument(landlordId, formData);
   await supabase.from("lease_contracts").update({ status } as never).eq("id", id).eq("landlord_id", landlordId);
+  await logContractEvent("lease", id, `Statut changé : ${CONTRACT_STATUS[status].label}`, staff);
   await audit("lease_contract_saved", staff.userId, "landlords", { landlord_id: landlordId, lease_id: id, status });
   done(landlordId, "contracts", "updated", formData);
 }
@@ -255,6 +269,7 @@ export async function uploadContractDocumentAction(formData: FormData) {
     redirect(withParam(back, "error", "upload"));
   }
   await removeContractDocument(row.document_path ?? null);
+  await logContractEvent(table === "lease_contracts" ? "lease" : "client", id, row.document_path ? "Document signé remplacé" : "Document signé ajouté", staff);
   await audit(table === "lease_contracts" ? "lease_contract_saved" : "landlord_contract_saved", staff.userId, "landlords", { landlord_id: landlordId, contract_id: id, document: "uploaded" });
   done(landlordId, "contracts", "updated", formData);
 }
@@ -267,7 +282,7 @@ export async function generateStatementsAction(formData: FormData) {
   const staff = await requirePermission("landlord_finance.manage", "landlords");
   const landlordId = text(formData, "landlord_id");
   const month = text(formData, "month");
-  const back = returnPath(formData, landlordId ? `/landlords/${landlordId}/finances` : "/finance-direct");
+  const back = returnPath(formData, landlordId ? `/landlords/${landlordId}/finances` : "/rents");
   if (!/^\d{4}-\d{2}$/.test(month)) redirect(withParam(back, "error", "month"));
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("staff_generate_landlord_statements", { p_month: `${month}-01`, p_landlord_id: landlordId || null } as never);
@@ -275,33 +290,4 @@ export async function generateStatementsAction(formData: FormData) {
   await audit("landlord_statements_generated", staff.userId, "landlords", { landlord_id: landlordId || "all", month, created: data });
   revalidatePath("/", "layout");
   redirect(withParam(withParam(back, "generated", String(Number(data ?? 0))), "month", month));
-}
-
-// Opens the contracts page of the chosen client (the student-contract form lives there).
-export async function openLandlordContractsAction(formData: FormData) {
-  await requirePermission("landlords.manage", "landlords");
-  const id = text(formData, "landlord_id");
-  redirect(id ? `/landlords/${id}/contracts#nouveau-contrat-etudiant` : "/student-contracts");
-}
-
-// Moves a line one step forward (see nextStatementStep): commission received, rent collected, payout done.
-export async function advanceStatementAction(formData: FormData) {
-  const staff = await requirePermission("landlord_finance.manage", "landlords");
-  const landlordId = text(formData, "landlord_id");
-  const id = text(formData, "id");
-  const reference = text(formData, "payment_reference") || null;
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.from("landlord_statements").select("management_mode, status").eq("id", id).eq("landlord_id", landlordId).maybeSingle();
-  const row = data as { management_mode: LandlordMode; status: StatementStatus } | null;
-  const step = row ? nextStatementStep(row.management_mode, row.status) : null;
-  if (!row || !step) done(landlordId, "finances", "updated", formData);
-
-  const now = new Date().toISOString();
-  const changes: Record<string, string | null> = { status: step.to };
-  if (step.to === "collected") changes.collected_at = now;
-  if (step.to === "settled") changes.settled_at = now;
-  if (reference) changes.payment_reference = reference;
-  await supabase.from("landlord_statements").update(changes as never).eq("id", id).eq("status", row.status);
-  await audit("landlord_statement_updated", staff.userId, "landlords", { landlord_id: landlordId, statement_id: id, status: step.to });
-  done(landlordId, "finances", "updated", formData);
 }

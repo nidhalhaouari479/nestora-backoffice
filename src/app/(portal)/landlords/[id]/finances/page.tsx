@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth/session";
 import { getLandlord } from "@/lib/catalog";
 import { todayInTunis } from "@/lib/calendar";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadLandlordRecords } from "@/lib/landlord-records";
-import { LANDLORD_MODES, monthLabel, nextStatementStep } from "@/lib/landlord-shared";
+import { LANDLORD_MODES, monthLabel } from "@/lib/landlord-shared";
 import { FinanceKpis, ModePill, StatementsTable, TablePanel } from "@/components/landlord/Records";
 import { Flash } from "@/components/admin/Flash";
 import { LandlordTabs } from "../../LandlordTabs";
-import { advanceStatementAction, generateStatementsAction } from "../../records-actions";
+import { generateStatementsAction } from "../../records-actions";
 import { Select } from "@/components/admin/Select";
 
 export const metadata: Metadata = { title: "Finances du client" };
@@ -78,23 +79,17 @@ export default async function LandlordFinancesPage({ params, searchParams }: Pag
       </section>
       <p className="form-hint">
         Une ligne par contrat étudiant en vigueur et par mois. {mode === "direct"
-          ? "Le client encaisse le loyer étudiant et doit la part Nestora (loyer étudiant − loyer saisi) : marque « Part Nestora reçue » quand il l’a payée."
-          : `Nestora encaisse le loyer étudiant, garde sa part et verse le loyer saisi${landlord.rib ? ` sur le RIB ${landlord.rib}${landlord.bank_name ? ` (${landlord.bank_name})` : ""}` : ""}.`}
+          ? "Le client encaisse le loyer étudiant et doit la part Nestora (loyer étudiant − loyer saisi). Les déclarations de loyer se saisissent dans Loyers mensuels, la commission reçue dans Commissions & reversements."
+          : `Nestora encaisse le loyer étudiant (Loyers mensuels), garde sa part et verse le loyer saisi${landlord.rib ? ` sur le RIB ${landlord.rib}${landlord.bank_name ? ` (${landlord.bank_name})` : ""}` : ""} (Commissions & reversements).`}
       </p>
 
       <TablePanel title="Relevés mensuels" hint="Montants figés au moment de la génération." count={shown.length} empty="Aucune ligne. Génère le mois en cours une fois les contrats étudiants « En vigueur ».">
-        <StatementsTable statements={shown} action={canManage ? (row) => {
-          const step = nextStatementStep(row.management_mode, row.status);
-          if (!step) return <span className="muted">Terminé</span>;
-          return (
-            <form action={advanceStatementAction} className="inline-status-form">
-              <input type="hidden" name="landlord_id" value={landlord.id} />
-              <input type="hidden" name="id" value={row.id} />
-              <input name="payment_reference" placeholder="Réf. virement" aria-label="Référence du virement (optionnel)" />
-              <button type="submit" className="button-outline">{step.label}</button>
-            </form>
-          );
-        } : undefined} />
+        <StatementsTable statements={shown} action={canManage ? (row) => (
+          <span className="contract-actions">
+            <Link href={`/rents?m=${row.month.slice(0, 7)}&id=${row.id}`} className="table-link">Loyer</Link>
+            <Link href={`/settlements?m=${row.month.slice(0, 7)}&id=${row.id}`} className="table-link">Règlement</Link>
+          </span>
+        ) : undefined} />
       </TablePanel>
     </div>
   );

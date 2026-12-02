@@ -28,6 +28,7 @@ export async function saveLandlordAction(_state: ActionState, formData: FormData
     phone: text(formData, "phone"),
     email: text(formData, "email").toLowerCase() || null,
     national_id: text(formData, "national_id") || null,
+    tax_id: text(formData, "tax_id").toUpperCase().replace(/\s+/g, "") || null,
     address: text(formData, "address") || null,
     notes: text(formData, "notes"),
     is_active: formData.get("is_active") === "on",
@@ -42,6 +43,7 @@ export async function saveLandlordAction(_state: ActionState, formData: FormData
   if (values.full_name.length < 2) fieldErrors.full_name = "Nom complet obligatoire.";
   if (values.phone.replace(/\D/g, "").length < 8) fieldErrors.phone = "Numéro de téléphone invalide (8 chiffres minimum).";
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) fieldErrors.email = "Adresse email invalide.";
+  if (values.tax_id && !/^[A-Z0-9/.-]{4,30}$/.test(values.tax_id)) fieldErrors.tax_id = "Matricule fiscal invalide (lettres, chiffres et /, 30 caractères maximum).";
   if (values.rib && (!/^[\d ]+$/.test(values.rib) || values.rib.replace(/\D/g, "").length !== 20)) fieldErrors.rib = "Le RIB tunisien compte 20 chiffres.";
   if (values.management_mode === "delegated") {
     if (!values.rib) fieldErrors.rib = "Obligatoire en mandat complet : Nestora y verse les loyers.";
@@ -99,4 +101,43 @@ async function syncPortalAccount(landlordId: string, email: string | null, passw
   if (!error) return {};
   if (error.code === "email_exists") return { error: "Cet e-mail est déjà utilisé par un autre compte Nestora.", field: "email" };
   return { error: error.code === "weak_password" ? "Mot de passe trop faible." : "Mise à jour du compte impossible.", field: changes.password ? "portal_password" : "email" };
+}
+
+// ---------------------------------------------------------------------------
+// Client list: one click on a pill changes the state (no form).
+// ---------------------------------------------------------------------------
+type QuickResult = { error?: string };
+
+const NEXT_VERIFICATION = { approved: "pending", pending: "rejected", rejected: "approved" } as const;
+
+// Actif ↔ Inactif.
+export async function toggleLandlordActiveAction(id: string): Promise<QuickResult> {
+  const staff = await requirePermission("landlords.manage", "landlords");
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("landlords").select("is_active").eq("id", id).maybeSingle();
+  const row = data as { is_active: boolean } | null;
+  if (!row) return { error: "Client introuvable." };
+  const next = !row.is_active;
+  const { error } = await supabase.from("landlords").update({ is_active: next } as never).eq("id", id);
+  if (error) return { error: "Changement impossible. Vérifie tes droits et réessaie." };
+  await audit("landlord_status_changed", staff.userId, "landlords", { id, is_active: next });
+  revalidatePath("/landlords");
+  return {};
+}
+
+// Approuvé → À vérifier → Refusé → Approuvé.
+export async function cycleLandlordVerificationAction(id: string): Promise<QuickResult> {
+  const staff = await requirePermission("landlords.manage", "landlords");
+  const supabase = await createSupabaseServerClient();
+  const { data, error: readError } = await supabase.from("landlords").select("verification_status").eq("id", id).maybeSingle();
+  if (readError) return { error: "Vérification indisponible : applique la migration 202611250008_landlord_verification.sql." };
+  const current = (data as { verification_status?: keyof typeof NEXT_VERIFICATION } | null)?.verification_status;
+  if (!current) return { error: "Client introuvable." };
+  const next = NEXT_VERIFICATION[current] ?? "pending";
+  const { error } = await supabase.from("landlords")
+    .update({ verification_status: next, verification_updated_at: new Date().toISOString(), verification_updated_by: staff.userId } as never).eq("id", id);
+  if (error) return { error: "Changement impossible. Vérifie tes droits et réessaie." };
+  await audit("landlord_verification_changed", staff.userId, "landlords", { id, from: current, to: next });
+  revalidatePath("/landlords");
+  return {};
 }

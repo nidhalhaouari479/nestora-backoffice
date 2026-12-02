@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Banknote, CircleDollarSign, FileText, HandCoins, Percent, Wallet } from "lucide-react";
 import {
-  CONTRACT_STATUS, LANDLORD_MODES, dayLabel, money, monthLabel, periodLabel, rate, statementStatus, statementTotals,
+  CONTRACT_STATUS, LANDLORD_MODES, dayLabel, money, monthLabel, periodLabel, rate, ratesLabel, statementStatus, statementTotals,
   type LandlordContract, type LandlordMode, type LeaseContract, type Statement,
 } from "@/lib/landlord-shared";
 import type { StudentContact } from "@/lib/landlord-records";
@@ -48,7 +48,7 @@ export function ContractSummary({ contract, mode }: { contract: LandlordContract
   const items: [string, ReactNode][] = [
     ["Référence", <span key="ref" className="mono">{contract.reference}</span>],
     ["Type de contrat", info.label],
-    ["Pourcentage Nestora", `${rate(contract.commission_rate)} ajouté au prix saisi`],
+    ["Pourcentages Nestora", `${ratesLabel(contract.commission_rate, contract.client_commission_rate)} (sur le prix saisi)`],
     ["Période", periodLabel(contract.start_date, contract.end_date)],
     ["Signé le", dayLabel(contract.signed_on)],
     ["Statut", <Pill key="status" status={CONTRACT_STATUS[contract.status]} />],
@@ -73,7 +73,7 @@ export function ContractsTable({ contracts, action, showClient = false }: { cont
             <td className="mono">{contract.reference}</td>
             {showClient && <ClientCell id={contract.landlord_id} name={contract.landlord_name} reference={contract.landlord_reference} page="contracts" />}
             <td><ModePill mode={contract.management_mode} /></td>
-            <td className="nowrap">{rate(contract.commission_rate)}</td>
+            <td className="nowrap">+{rate(contract.commission_rate)}<small>−{rate(contract.client_commission_rate ?? 0)} client</small></td>
             <td className="nowrap">{periodLabel(contract.start_date, contract.end_date)}</td>
             <td className="nowrap">{dayLabel(contract.signed_on)}</td>
             <td><DocLink url={contract.document_url} /></td>
@@ -111,7 +111,8 @@ export function LeasesTable({ leases, contacts, action, showClient = false }: { 
             <td><StudentCell lease={lease} contact={lease.student_id ? contacts?.get(lease.student_id) : undefined} /></td>
             <td>{lease.listing_title}</td>
             {showClient && <ClientCell id={lease.landlord_id} name={lease.landlord_name} reference={lease.landlord_reference} page="contracts" />}
-            <td className="nowrap">{money(lease.monthly_rent_tnd)}<small>{lease.owner_rent_tnd !== undefined && lease.owner_rent_tnd !== lease.monthly_rent_tnd ? `Saisi : ${money(lease.owner_rent_tnd)}` : "/ mois"}</small></td>
+            <td className="nowrap">{money(lease.monthly_rent_tnd)}<small>{lease.owner_rent_tnd !== undefined && lease.owner_rent_tnd !== lease.monthly_rent_tnd ? `Saisi : ${money(lease.owner_rent_tnd)}` : "/ mois"}</small>
+              {Number(lease.partner_discount_pct ?? 0) > 0 && <small className="partner-note">★ −{rate(Number(lease.partner_discount_pct))} pendant {lease.partner_discount_months} mois</small>}</td>
             <td className="nowrap">{money(lease.deposit_tnd)}</td>
             <td className="nowrap">{periodLabel(lease.start_date, lease.end_date)}</td>
             <td className="nowrap">{lease.signed_on ? dayLabel(lease.signed_on) : "—"}<small>{LANDLORD_MODES[lease.collected_by].signer}</small></td>
@@ -128,7 +129,7 @@ export function LeasesTable({ leases, contacts, action, showClient = false }: { 
 export function StatementsTable({ statements, action, showClient = false }: { statements: Statement[]; action?: (statement: Statement) => ReactNode; showClient?: boolean }) {
   return (
     <table className="data-table">
-      <thead><tr><th>Mois</th>{showClient && <th>Client</th>}<th>Maison · étudiant</th><th>Encaissé par</th><th>Loyer étudiant</th><th>Part Nestora</th><th>Net client (prix saisi)</th><th>Statut</th>{action && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+      <thead><tr><th>Mois</th>{showClient && <th>Client</th>}<th>Maison · étudiant</th><th>Encaissé par</th><th>Loyer étudiant</th><th>Part Nestora</th><th>Net client</th><th>Statut</th>{action && <th><span className="sr-only">Actions</span></th>}</tr></thead>
       <tbody>
         {statements.map((row) => {
           const direct = row.management_mode === "direct";
@@ -138,8 +139,8 @@ export function StatementsTable({ statements, action, showClient = false }: { st
               {showClient && <ClientCell id={row.landlord_id} name={row.landlord_name} reference={row.landlord_reference} page="finances" />}
               <td>{row.listing_title}<small>{row.student_name}</small></td>
               <td className="nowrap">{direct ? "Client" : "Nestora"}</td>
-              <td className="nowrap">{money(row.rent_tnd)}</td>
-              <td className="nowrap">{money(row.commission_tnd)}<small>{rate(row.commission_rate)} ajouté au prix</small></td>
+              <td className="nowrap">{money(row.rent_tnd)}{Number(row.partner_discount_tnd ?? 0) > 0 && <small className="partner-note">★ réduction faculté −{money(row.partner_discount_tnd ?? 0)}</small>}</td>
+              <td className="nowrap">{money(row.commission_tnd)}<small>+{rate(row.commission_rate)} étudiant{Number(row.client_commission_tnd ?? 0) > 0 ? ` · −${rate(row.client_commission_rate ?? 0)} client (${money(row.client_commission_tnd ?? 0)})` : ""}</small></td>
               <td className="nowrap">{money(row.net_to_landlord_tnd)}</td>
               <td><Pill status={statementStatus(row.management_mode, row.status)} />{row.payment_reference && <small className="mono">{row.payment_reference}</small>}</td>
               {action && <td className="table-actions">{action(row)}</td>}

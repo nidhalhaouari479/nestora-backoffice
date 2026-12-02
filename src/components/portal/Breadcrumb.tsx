@@ -13,7 +13,7 @@ export function Breadcrumb({ groups }: { groups: NavGroup[] }) {
   const { group, item } = active;
 
   const rest = pathname.slice(item.href.length).split("/").filter(Boolean);
-  const detail = rest.length === 0 ? null : rest[0] === "new" ? "Nouveau" : rest[1] === "calendar" ? "Calendrier" : "Fiche";
+  const detail = rest.length === 0 ? null : rest[0] === "new" ? "Nouveau" : rest[0] === "move-in" ? "Contrat & emménagement" : rest[1] === "calendar" ? "Calendrier" : "Fiche";
 
   return (
     <nav className="breadcrumb" aria-label="Fil d’Ariane">

@@ -1,0 +1,86 @@
+// Contrat & emménagement: one appointment per student lease to sign the contract, inspect the
+// home, check the inventory and hand over the keys. Shared by the server and the forms.
+
+export const CONDITION_VALUES = ["Conforme", "À signaler"] as const;
+export const EQUIPMENT_VALUES = ["Bon état", "Usure normale", "À signaler"] as const;
+export const FLAGGED = "À signaler";
+
+export type ConditionItem = { label: string; value: string; note: string };
+export type EquipmentItem = { label: string; qty: number; condition: string; note: string };
+export type DraftDocument = { path: string; name: string; at: string };
+
+export type MoveIn = {
+  lease_contract_id: string;
+  draft_documents: DraftDocument[];
+  doc_ready: boolean;
+  payment_verified: boolean;
+  appointment_date: string | null;
+  appointment_time: string | null;
+  first_proposed_date: string | null;
+  staff_id: string | null;
+  place: string;
+  student_agreed: boolean;
+  landlord_agreed: boolean;
+  confirmed_at: string | null;
+  student_signed: boolean;
+  landlord_signed: boolean;
+  condition_items: ConditionItem[];
+  equipment_items: EquipmentItem[];
+  photo_paths: string[];
+  notes: string;
+  student_inspection_ack: boolean;
+  staff_inspection_ack: boolean;
+  keys_count: number;
+  keys_ack: boolean;
+  completed_at: string | null;
+};
+
+export const DEFAULT_CONDITION = ["Murs, sols et plafonds", "Cuisine et installations", "Salle de bain / sanitaires", "Électricité et éclairage"];
+export const DEFAULT_EQUIPMENT = ["Lit", "Matelas", "Bureau", "Chaise", "Armoire"];
+
+// Not saved yet: what a lease without a move-in row starts from.
+export function emptyMoveIn(leaseId: string): MoveIn {
+  return {
+    lease_contract_id: leaseId, draft_documents: [], doc_ready: false, payment_verified: false,
+    appointment_date: null, appointment_time: null, first_proposed_date: null, staff_id: null, place: "",
+    student_agreed: false, landlord_agreed: false, confirmed_at: null, student_signed: false, landlord_signed: false,
+    condition_items: DEFAULT_CONDITION.map((label) => ({ label, value: "", note: "" })),
+    equipment_items: DEFAULT_EQUIPMENT.map((label) => ({ label, qty: 1, condition: "", note: "" })),
+    photo_paths: [], notes: "", student_inspection_ack: false, staff_inspection_ack: false, keys_count: 0, keys_ack: false, completed_at: null,
+  };
+}
+
+export type MoveInStage = "waiting" | "confirmed" | "completed";
+
+export function moveInStage(moveIn: MoveIn): MoveInStage {
+  if (moveIn.completed_at) return "completed";
+  return moveIn.confirmed_at ? "confirmed" : "waiting";
+}
+
+export const STAGE_LABEL: Record<MoveInStage, { label: string; tone: "warning" | "info" | "success" }> = {
+  waiting: { label: "À coordonner", tone: "warning" },
+  confirmed: { label: "RDV confirmé", tone: "info" },
+  completed: { label: "Terminé", tone: "success" },
+};
+
+export function conditionComplete(items: ConditionItem[]) {
+  return items.length > 0 && items.every((item) => item.value && (item.value !== FLAGGED || item.note.trim()));
+}
+
+export function equipmentComplete(items: EquipmentItem[]) {
+  return items.length > 0 && items.every((item) => item.label.trim() && item.qty > 0 && item.condition && (item.condition !== FLAGGED || item.note.trim()));
+}
+
+// The eight checks of the closing step, in the order shown.
+export function moveInChecks(moveIn: MoveIn, context: { paymentOk: boolean; signedDocument: boolean }): [string, boolean][] {
+  return [
+    ["Réservation sécurisée et paiement confirmé", context.paymentOk],
+    ["Rendez-vous unique confirmé", Boolean(moveIn.confirmed_at)],
+    ["Contrat préparé et PDF final signé", moveIn.doc_ready && moveIn.draft_documents.length > 0 && context.signedDocument],
+    ["Signatures étudiant et propriétaire", moveIn.student_signed && moveIn.landlord_signed],
+    ["État des lieux complet", conditionComplete(moveIn.condition_items)],
+    ["Inventaire et équipements contrôlés", equipmentComplete(moveIn.equipment_items)],
+    ["Constat et état des lieux reconnus", moveIn.student_inspection_ack && moveIn.staff_inspection_ack],
+    ["Clés comptées et remise reconnue", moveIn.keys_count > 0 && moveIn.keys_ack],
+  ];
+}

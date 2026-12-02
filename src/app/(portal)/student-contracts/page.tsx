@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
-import { Search } from "lucide-react";
+import Link from "next/link";
+import { KeyRound, Search } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { listActiveLandlords } from "@/lib/catalog";
+import { getClientCommissionPct, getListingMarkupPct } from "@/lib/catalog";
+import { todayInTunis } from "@/lib/calendar";
 import { loadLandlordRecords, studentContacts } from "@/lib/landlord-records";
-import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, money } from "@/lib/landlord-shared";
+import { loadMoveIns } from "@/lib/move-in";
+import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, money, type LandlordMode } from "@/lib/landlord-shared";
 import { LeasesTable, TablePanel } from "@/components/landlord/Records";
 import { ContractActions, ContractErrorNotice } from "@/components/landlord/TeamActions";
 import { Flash } from "@/components/admin/Flash";
-import { openLandlordContractsAction } from "../landlords/records-actions";
 import { Select } from "@/components/admin/Select";
+import { NewLeaseForm, type LeaseCase, type LeaseHouse } from "../landlords/[id]/contracts/ContractForms";
 
 export const metadata: Metadata = { title: "Contrats étudiants" };
 
@@ -26,7 +29,27 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
   const mode = typeof query.mode === "string" ? query.mode : "all";
   const canManage = staff.permissions.includes("landlords.manage");
 
-  const [records, landlords] = await Promise.all([loadLandlordRecords(await createSupabaseServerClient(), null), listActiveLandlords()]);
+  const supabase = await createSupabaseServerClient();
+  const [records, housesResult, landlordsResult, markupPct, { moveIns }] = await Promise.all([
+    loadLandlordRecords(supabase, null),
+    canManage ? supabase.from("listings").select("*").not("landlord_id", "is", null).order("title") : Promise.resolve({ data: [] }),
+    canManage ? supabase.from("landlords").select("id, full_name, management_mode, is_active") : Promise.resolve({ data: [] }),
+    getListingMarkupPct(),
+    loadMoveIns(supabase),
+  ]);
+  // New lease: the team picks the house, its client follows. Only houses of active clients.
+  const clients = new Map(((landlordsResult.data ?? []) as { id: string; full_name: string; management_mode: LandlordMode | null; is_active: boolean }[])
+    .filter((landlord) => landlord.is_active).map((landlord) => [landlord.id, landlord]));
+  const houses: LeaseHouse[] = ((housesResult.data ?? []) as (LeaseHouse & { landlord_id: string })[])
+    .filter((house) => clients.has(house.landlord_id))
+    .map((house) => {
+      const client = clients.get(house.landlord_id)!;
+      return { id: house.id, title: house.title, price_tnd: house.price_tnd, base_price_tnd: house.base_price_tnd, client: client.full_name, mode: client.management_mode ?? "delegated" };
+    });
+  const { data: caseRows } = houses.length
+    ? await supabase.from("rental_cases").select("id, reference, student_name, listing_id, status").in("listing_id", houses.map((house) => house.id)).neq("status", "cancelled").order("created_at", { ascending: false })
+    : { data: [] };
+  const cases = (caseRows ?? []) as LeaseCase[];
   const term = normalize(q);
   const leases = records.leases.filter((lease) =>
     (status === "all" || lease.status === status)
@@ -51,15 +74,10 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
           <h2>Contrats étudiants</h2>
           <p>Tous les contrats de location signés avec les étudiants, pour tous les clients.</p>
         </div>
-        {canManage && landlords.length > 0 && (
-          <form action={openLandlordContractsAction} className="table-filters">
-            <Select name="landlord_id" aria-label="Client du nouveau contrat" required defaultValue="">
-              <option value="" disabled>Choisir le client…</option>
-              {landlords.filter((landlord) => landlord.is_active).map((landlord) => <option key={landlord.id} value={landlord.id}>{landlord.full_name} · {landlord.reference}</option>)}
-            </Select>
-            <button type="submit" className="button-dark">Nouveau contrat</button>
-          </form>
-        )}
+        <div className="page-actions">
+          <Link href="/student-contracts/move-in" className="button-outline"><KeyRound size={16} aria-hidden="true" />Contrat & emménagement</Link>
+          {canManage && <a href="#nouveau-contrat-etudiant" className="button-dark">Nouveau contrat</a>}
+        </div>
       </div>
       <Flash saved={query.saved} />
       <ContractErrorNotice error={query.error} />
@@ -92,8 +110,14 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
       <TablePanel title="Contrats" hint="Coordonnées complètes des étudiants (vue équipe)." count={leases.length}
         empty={q || status !== "all" || mode !== "all" ? "Aucun contrat ne correspond à ces filtres." : "Aucun contrat étudiant pour le moment."}>
         <LeasesTable leases={leases} contacts={contacts} showClient
-          action={canManage ? (lease) => <ContractActions kind="lease" landlordId={lease.landlord_id} id={lease.id} status={lease.status} returnTo={returnTo} hasDocument={Boolean(lease.document_url)} /> : undefined} />
+          action={(lease) => (
+            <span className="contract-actions">
+              {(lease.status === "draft" || moveIns.has(lease.id)) && <Link href={`/student-contracts/move-in?id=${lease.id}`} className="button-outline">Emménagement</Link>}
+              {canManage && <ContractActions kind="lease" landlordId={lease.landlord_id} id={lease.id} status={lease.status} returnTo={returnTo} hasDocument={Boolean(lease.document_url)} />}
+            </span>
+          )} />
       </TablePanel>
+      {canManage && <NewLeaseForm houses={houses} cases={cases} today={todayInTunis()} markupPct={markupPct} clientPct={await getClientCommissionPct()} returnTo="/student-contracts" />}
     </div>
   );
 }

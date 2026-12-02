@@ -5,7 +5,10 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { listingStatus } from "@/lib/catalog";
-import { CASE_STATUSES, HOLD_STATUSES, PROFILE_FIELD_LABELS, VISIT_STATUSES, formatDate, genderLabel, getProfileChanges, getStudent, studentName, studentPhone } from "@/lib/students";
+import {
+  CASE_STATUSES, HOLD_STATUSES, PROFILE_FIELD_LABELS, REFERRAL_STATUSES, VISIT_STATUSES, WALLET_KINDS,
+  formatDate, formatTnd, genderLabel, getProfileChanges, getStudent, getStudentWallet, studentName, studentPhone,
+} from "@/lib/students";
 
 export const metadata: Metadata = { title: "Fiche étudiant" };
 
@@ -36,7 +39,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
   const student = await getStudent(id);
   if (!student) notFound();
   const { profile, favorites, visits, holds, cases } = student;
-  const changes = await getProfileChanges(id);
+  const [changes, wallet] = await Promise.all([getProfileChanges(id), getStudentWallet(id)]);
   const display = (field: string, value: string | null) =>
     field === "gender" ? genderLabel(value) : field === "preferred_channel" ? (value === "sms" ? "SMS" : value === "whatsapp" ? "WhatsApp" : value) : value;
 
@@ -79,6 +82,64 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
           ))}
         </dl>
       </section>
+
+      <section className="panel table-panel">
+        <header className="panel-header table-panel-header">
+          <div>
+            <h3>Portefeuille</h3>
+            <p>Solde, code de parrainage (fixe) et mouvements. Les gains de parrainage sont crédités à la confirmation du paiement de réservation.</p>
+          </div>
+          {wallet && profile.user_id && <Link href={`/wallets/${profile.user_id}`} className="button-outline button-small">Ouvrir dans Wallet</Link>}
+        </header>
+        {wallet ? (
+          <dl className="info-list">
+            <div><dt>Solde</dt><dd><strong>{formatTnd(wallet.balance_tnd)}</strong></dd></div>
+            <div><dt>Code de parrainage</dt><dd><span className="mono">{wallet.referral_code}</span></dd></div>
+            <div><dt>Montant de départ</dt><dd>{formatTnd(wallet.start_amount_tnd)}</dd></div>
+            <div><dt>Portefeuille créé le</dt><dd>{formatDate(wallet.created_at, true)}</dd></div>
+          </dl>
+        ) : <p className="panel-empty">Portefeuille indisponible : applique la migration 202611250001_wallet_referrals.sql.</p>}
+      </section>
+
+      {wallet && (
+        <Section title="Parrainages" hint="Locations où l’étudiant a utilisé un code, ou où son code a été utilisé." count={wallet.referrals.length} empty="Aucun parrainage.">
+          <table className="data-table">
+            <thead><tr><th>Rôle</th><th>Autre étudiant</th><th>Code</th><th>Dossier</th><th>Gain</th><th>Statut</th><th>Date</th></tr></thead>
+            <tbody>
+              {wallet.referrals.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.role === "owner" ? "Parrain" : "Filleul"}</td>
+                  <td>{item.other_profile_id ? <Link href={`/students/${item.other_profile_id}`} className="table-link">{item.other_name ?? "Étudiant"}</Link> : item.other_name ?? "—"}</td>
+                  <td className="mono">{item.code}</td>
+                  <td className="mono">{item.case_reference ?? "—"}</td>
+                  <td className="nowrap">{formatTnd(item.role === "owner" ? item.owner_reward_tnd : item.user_reward_tnd)}</td>
+                  <td><Pill status={REFERRAL_STATUSES[item.status]} /></td>
+                  <td className="nowrap">{formatDate(item.rewarded_at ?? item.created_at, true)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+      )}
+
+      {wallet && (
+        <Section title="Mouvements du portefeuille" hint="Chaque crédit avec le solde obtenu." count={wallet.transactions.length} empty="Aucun mouvement.">
+          <table className="data-table">
+            <thead><tr><th>Date</th><th>Type</th><th>Détail</th><th>Montant</th><th>Solde après</th></tr></thead>
+            <tbody>
+              {wallet.transactions.map((item) => (
+                <tr key={item.id}>
+                  <td className="nowrap">{formatDate(item.created_at, true)}</td>
+                  <td><strong>{WALLET_KINDS[item.kind] ?? item.kind}</strong></td>
+                  <td>{item.label}</td>
+                  <td className="nowrap">{Number(item.amount_tnd) > 0 ? "+" : ""}{formatTnd(item.amount_tnd)}</td>
+                  <td className="nowrap">{formatTnd(item.balance_after_tnd)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+      )}
 
       <Section title="Favoris" hint="Maisons enregistrées par l’étudiant." count={favorites.length} empty="Aucun favori.">
         <table className="data-table">

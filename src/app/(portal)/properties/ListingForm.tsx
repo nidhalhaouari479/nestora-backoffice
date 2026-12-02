@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
-import { FEATURE_KINDS, LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, markedUpPrice, type Faculty, type Feature, type Landlord, type ListingDetail } from "@/lib/catalog-shared";
+import { FEATURE_KINDS, LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, markedUpPrice, clientNetPrice, type Faculty, type Feature, type Landlord, type ListingDetail } from "@/lib/catalog-shared";
 import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { saveListingAction } from "./actions";
 import { FeatureSection } from "./FeatureSection";
@@ -17,6 +17,7 @@ type Props = {
   faculties: Pick<Faculty, "id" | "name" | "short_name" | "is_active">[];
   features: Feature[];
   markupPct: number;
+  clientPct: number;
 };
 
 const TRUST = [
@@ -24,7 +25,7 @@ const TRUST = [
   ["photos_verified", "Photos vérifiées"], ["landlord_verified", "Bailleur vérifié"],
 ] as const;
 
-export function ListingForm({ listing, landlords, faculties, features, markupPct }: Props) {
+export function ListingForm({ listing, landlords, faculties, features, markupPct, clientPct }: Props) {
   const [state, action] = useActionState(saveListingAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
@@ -169,7 +170,7 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
         <div className="form-field computed-price">
           <label htmlFor="price_shown">Prix affiché (+ {markupPct} %)</label>
           <output id="price_shown" htmlFor="price_tnd" aria-live="polite">{shown(basePrice)}</output>
-          <p className="field-hint">Calculé automatiquement. C’est le prix utilisé partout sur le site.</p>
+          <p className="field-hint">Calculé automatiquement. C’est le prix utilisé partout sur le site.{/^\d+$/.test(basePrice) && Number(basePrice) > 0 ? ` Net client (− ${clientPct} %) : ${clientNetPrice(Number(basePrice), clientPct)} TND.` : ""}</p>
         </div>
         <Field label="Prix soldé saisi (TND)" name="sale_price_tnd" error={errors.sale_price_tnd} hint="Vide = pas de promotion">
           <input id="sale_price_tnd" name="sale_price_tnd" type="number" min={1} value={baseSale} onChange={(event) => setBaseSale(event.target.value)} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import type { Faculty } from "@/lib/catalog-shared";
 import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
@@ -10,6 +10,7 @@ export function FacultyForm({ faculty }: { faculty?: Faculty }) {
   const [state, action] = useActionState(saveFacultyAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
+  const [partner, setPartner] = useState(v.checked("is_partner", faculty?.is_partner ?? false));
 
   return (
     <form action={action} className="panel form-panel" noValidate>
@@ -29,6 +30,25 @@ export function FacultyForm({ faculty }: { faculty?: Faculty }) {
           <input id="city" name="city" defaultValue={v.text("city", faculty?.city ?? "Tunis")} />
         </Field>
       </div>
+
+      <h3 className="form-section-title">Partenariat</h3>
+      <label className="check-chip partner-toggle">
+        <input type="checkbox" name="is_partner" checked={partner} onChange={(event) => setPartner(event.target.checked)} />
+        <span>★ Faculté partenaire</span>
+      </label>
+      <p className="field-hint">Les étudiants voient une étoile sur cette faculté. Ceux dont la faculté est vérifiée ont une réduction sur leur loyer pendant les premiers mois du bail, payée par Nestora.</p>
+      {partner && (
+        <div className="form-grid">
+          <Field label="Réduction sur le loyer (%) *" name="partner_discount_pct" error={errors.partner_discount_pct} hint="Appliquée au loyer payé par l’étudiant.">
+            <input id="partner_discount_pct" name="partner_discount_pct" type="number" inputMode="decimal" min={0.5} max={100} step={0.5}
+              defaultValue={v.text("partner_discount_pct", faculty?.partner_discount_pct ?? "")} placeholder="10" required />
+          </Field>
+          <Field label="Nombre de mois de réduction *" name="partner_discount_months" error={errors.partner_discount_months} hint="À partir du premier mois du bail (1 à 24).">
+            <input id="partner_discount_months" name="partner_discount_months" type="number" min={1} max={24} step={1}
+              defaultValue={v.text("partner_discount_months", faculty?.partner_discount_months ?? "")} placeholder="3" required />
+          </Field>
+        </div>
+      )}
 
       <h3 className="form-section-title">Photo</h3>
       <div className="form-grid">

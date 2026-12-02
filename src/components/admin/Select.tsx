@@ -21,6 +21,8 @@ type Props = {
   required?: boolean;
   className?: string;
   "aria-label"?: string;
+  // Submits the surrounding form as soon as a value is chosen (filters).
+  autoSubmit?: boolean;
   children?: ReactNode;
 };
 
@@ -46,7 +48,7 @@ function readOptions(children: ReactNode): Option[] {
   return options;
 }
 
-export function Select({ id, name, value, defaultValue, onChange, disabled, required, className, children, ...rest }: Props) {
+export function Select({ id, name, value, defaultValue, onChange, disabled, required, className, autoSubmit, children, ...rest }: Props) {
   const options = readOptions(children);
   const firstEnabled = options.find((option) => !option.disabled)?.value ?? "";
   const [inner, setInner] = useState(defaultValue ?? firstEnabled);
@@ -65,6 +67,11 @@ export function Select({ id, name, value, defaultValue, onChange, disabled, requ
     onChange?.({ target: { value: option.value, name } });
     setOpen(false);
     triggerRef.current?.focus();
+    if (autoSubmit) {
+      const form = triggerRef.current?.closest("form");
+      // Wait for the hidden input to hold the new value.
+      if (form) requestAnimationFrame(() => form.requestSubmit());
+    }
   }
 
   // Opens below the field, or above when there is not enough room; fixed so tables never clip it.

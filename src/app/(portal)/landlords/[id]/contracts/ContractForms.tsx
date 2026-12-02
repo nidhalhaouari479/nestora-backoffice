@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, LANDLORD_MODES, type LandlordMode } from "@/lib/landlord-shared";
-import { markedUpPrice } from "@/lib/catalog-shared";
+import { markedUpPrice, clientNetPrice } from "@/lib/catalog-shared";
 import { createLandlordContractAction, createLeaseContractAction } from "../../records-actions";
 import { Select } from "@/components/admin/Select";
 
@@ -18,7 +18,7 @@ function StatusSelect({ value }: { value: string }) {
 }
 
 // New contract between the client and Nestora. Its type is the client's current type.
-export function NewContractForm({ landlordId, mode, markupPct, today }: { landlordId: string; mode: LandlordMode; markupPct: number; today: string }) {
+export function NewContractForm({ landlordId, mode, markupPct, clientPct, today }: { landlordId: string; mode: LandlordMode; markupPct: number; clientPct: number; today: string }) {
   const [state, action] = useActionState(createLandlordContractAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
@@ -33,8 +33,8 @@ export function NewContractForm({ landlordId, mode, markupPct, today }: { landlo
       <div className="form-grid four">
         <div className="form-field computed-price">
           <label htmlFor="contract_pct">Part Nestora (Réglages)</label>
-          <output id="contract_pct">{markupPct} %</output>
-          <p className="field-hint">Ajouté au prix saisi de chaque maison.</p>
+          <output id="contract_pct">+{markupPct} % · −{clientPct} %</output>
+          <p className="field-hint">+ ajouté au prix payé par l’étudiant · − retenu sur le prix saisi du client.</p>
         </div>
         <Field label="Début *" name="start_date" error={errors.start_date}>
           <input id="start_date" name="start_date" type="date" defaultValue={v.text("start_date", today)} required />
@@ -60,10 +60,11 @@ export function NewContractForm({ landlordId, mode, markupPct, today }: { landlo
   );
 }
 
-export type LeaseHouse = { id: string; title: string; price_tnd: number; base_price_tnd?: number };
+// client / mode are set when the form lists the houses of every client (page « Contrats étudiants »).
+export type LeaseHouse = { id: string; title: string; price_tnd: number; base_price_tnd?: number; client?: string; mode?: LandlordMode };
 
 // Rent entered (owner's share, the house's entered price by default) → rent paid by the student, computed live.
-function RentFields({ initial, markupPct, error }: { initial: string; markupPct: number; error?: string }) {
+function RentFields({ initial, markupPct, clientPct, error }: { initial: string; markupPct: number; clientPct: number; error?: string }) {
   const [owner, setOwner] = useState(initial);
   const valid = /^\d+$/.test(owner) && Number(owner) > 0;
   return (
@@ -75,13 +76,18 @@ function RentFields({ initial, markupPct, error }: { initial: string; markupPct:
         <label htmlFor="student_rent">Loyer étudiant (+ {markupPct} %)</label>
         <output id="student_rent" htmlFor="owner_rent_tnd" aria-live="polite">{valid ? `${markedUpPrice(Number(owner), markupPct)} TND` : "—"}</output>
       </div>
+      <div className="form-field computed-price">
+        <label htmlFor="client_net">Net client (− {clientPct} %)</label>
+        <output id="client_net" htmlFor="owner_rent_tnd" aria-live="polite">{valid ? `${clientNetPrice(Number(owner), clientPct)} TND` : "—"}</output>
+      </div>
     </>
   );
 }
 export type LeaseCase = { id: string; reference: string; student_name: string; listing_id: string | null; status: string };
 
 // New lease with a student. Linking a rental case fills in the student and the house.
-export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct }: { landlordId: string; mode: LandlordMode; houses: LeaseHouse[]; cases: LeaseCase[]; today: string; markupPct: number }) {
+// Without landlordId (page « Contrats étudiants »), the client is the owner of the chosen house.
+export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct, clientPct, returnTo }: { landlordId?: string; mode?: LandlordMode; houses: LeaseHouse[]; cases: LeaseCase[]; today: string; markupPct: number; clientPct: number; returnTo?: string }) {
   const [state, action] = useActionState(createLeaseContractAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
@@ -89,14 +95,19 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
   const [caseId, setCaseId] = useState(v.text("rental_case_id"));
   const linked = cases.find((item) => item.id === caseId);
   const house = houses.find((item) => item.id === (linked?.listing_id ?? listingId));
+  const info = LANDLORD_MODES[mode ?? house?.mode ?? "delegated"];
 
   return (
     <form id="nouveau-contrat-etudiant" action={action} className="panel form-panel" noValidate>
-      <input type="hidden" name="landlord_id" value={landlordId} />
+      {landlordId && <input type="hidden" name="landlord_id" value={landlordId} />}
+      {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
       <h3 className="form-section-title">Nouveau contrat avec un étudiant</h3>
       <FormError state={state} />
-      <p className="field-hint">{LANDLORD_MODES[mode].signer}. {LANDLORD_MODES[mode].rentFlow}</p>
-      {houses.length === 0 ? <p className="notice notice-info">Associe d’abord une maison à ce client.</p> : (
+      <p className="field-hint">
+        {!landlordId && house?.client && <>Client : <b>{house.client}</b> · {info.label}. </>}
+        {info.signer}. {info.rentFlow}
+      </p>
+      {houses.length === 0 ? <p className="notice notice-info">{landlordId ? "Associe d’abord une maison à ce client." : "Aucune maison n’est associée à un client."}</p> : (
         <>
           <div className="form-grid">
             <Field label="Dossier de location (optionnel)" name="rental_case_id" error={errors.rental_case_id} hint="Lie le bail au compte de l’étudiant : le client « responsable » voit alors toutes ses coordonnées.">
@@ -107,7 +118,7 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
             </Field>
             <Field label="Maison *" name="listing_id" error={errors.listing_id}>
               <Select id="listing_id" name="listing_id" value={linked?.listing_id ?? listingId} disabled={Boolean(linked?.listing_id)} onChange={(event) => setListingId(event.target.value)}>
-                {houses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                {houses.map((item) => <option key={item.id} value={item.id}>{item.client ? `${item.title} · ${item.client}` : item.title}</option>)}
               </Select>
               {linked?.listing_id && <input type="hidden" name="listing_id" value={linked.listing_id} />}
             </Field>
@@ -119,7 +130,7 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
             </Field>
           </div>
           <div className="form-grid four">
-            <RentFields key={house?.id} initial={v.text("owner_rent_tnd", house?.base_price_tnd ?? house?.price_tnd)} markupPct={markupPct} error={errors.owner_rent_tnd} />
+            <RentFields key={house?.id} initial={v.text("owner_rent_tnd", house?.base_price_tnd ?? house?.price_tnd)} markupPct={markupPct} clientPct={clientPct} error={errors.owner_rent_tnd} />
             <Field label="Caution (TND)" name="deposit_tnd" error={errors.deposit_tnd}>
               <input id="deposit_tnd" name="deposit_tnd" type="number" min={0} step={1} defaultValue={v.text("deposit_tnd", 0)} />
             </Field>

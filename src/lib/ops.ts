@@ -113,8 +113,17 @@ export async function getWorkspace(userId: string) {
   };
 }
 
+// Documents waiting for a decision (migration 202611250003); null when unavailable.
+async function countPendingVerifications(permissions: string[]) {
+  if (!permissions.includes("verifications.manage")) return null;
+  const supabase = await createSupabaseServerClient();
+  const { count, error } = await supabase.from("student_verifications").select("id", { count: "exact", head: true }).eq("status", "pending");
+  return error ? null : count ?? 0;
+}
+
 export async function getNavCounts(permissions: string[]) {
-  if (!permissions.includes("command_center.view")) return { open_tasks: null, payments_to_verify: null, urgent: 0 };
+  const verifications_pending = await countPendingVerifications(permissions);
+  if (!permissions.includes("command_center.view")) return { open_tasks: null, payments_to_verify: null, verifications_pending, urgent: 0 };
   const supabase = await createSupabaseServerClient();
   const [{ data }, urgent] = await Promise.all([
     supabase.rpc("ops_command_center_stats"),
@@ -124,6 +133,7 @@ export async function getNavCounts(permissions: string[]) {
   return {
     open_tasks: stats?.open_tasks ?? null,
     payments_to_verify: permissions.includes("payments.view") ? stats?.payments_to_verify ?? null : null,
+    verifications_pending,
     urgent: urgent.count ?? 0,
   };
 }

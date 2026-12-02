@@ -51,29 +51,51 @@ export function VisitChooser({ visitId, proposals, minDate, maxDate, action, com
     });
   }
 
+  const slotLabel = (proposal: ChooserProposal) => {
+    const day = dayLabel(proposal.date);
+    return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${proposal.start.slice(0, 5)} – ${proposal.end.slice(0, 5)}${proposal.free ? "" : " · occupé"}`;
+  };
+
   return (
     <div className={`visit-chooser ${compact ? "is-compact" : ""}`}>
-      <fieldset>
-        <legend className={compact ? "sr-only" : undefined}>Créneaux proposés par l’étudiant</legend>
-        <div className="chooser-options">
-          {proposals.map((proposal) => {
-            const value = `p:${proposal.date}|${Number(proposal.start.slice(0, 2))}`;
-            return (
-              <label key={value} className="chooser-option" data-busy={!proposal.free || undefined}>
-                <input type="radio" name={name} value={value} checked={choice === value} disabled={!proposal.free} onChange={() => setChoice(value)} />
-                <span>
-                  <strong>{dayLabel(proposal.date)}</strong>
-                  <small>{proposal.start.slice(0, 5)} – {proposal.end.slice(0, 5)}{proposal.free ? "" : " · occupé"}</small>
-                </span>
-              </label>
-            );
-          })}
-          <label className="chooser-option">
-            <input type="radio" name={name} value="other" checked={choice === "other"} onChange={() => setChoice("other")} />
-            <span><strong><CalendarClock size={14} aria-hidden="true" /> Autre créneau</strong><small>Choisir une autre date et heure</small></span>
-          </label>
+      {compact ? (
+        // Team list: one dropdown instead of a column of cards.
+        <div className="chooser-select">
+          <Select value={choice} onChange={(event) => setChoice(event.target.value)} aria-label="Créneau de la visite">
+            {proposals.map((proposal) => {
+              const value = `p:${proposal.date}|${Number(proposal.start.slice(0, 2))}`;
+              return <option key={value} value={value} disabled={!proposal.free}>{slotLabel(proposal)}</option>;
+            })}
+            <option value="other">Autre créneau…</option>
+          </Select>
+          <small>
+            {proposals.length} créneau{proposals.length > 1 ? "x" : ""} proposé{proposals.length > 1 ? "s" : ""} par l’étudiant
+            {proposals.some((proposal) => !proposal.free) ? " · les créneaux occupés ne peuvent pas être choisis" : ""}
+          </small>
         </div>
-      </fieldset>
+      ) : (
+        <fieldset>
+          <legend>Créneaux proposés par l’étudiant</legend>
+          <div className="chooser-options">
+            {proposals.map((proposal) => {
+              const value = `p:${proposal.date}|${Number(proposal.start.slice(0, 2))}`;
+              return (
+                <label key={value} className="chooser-option" data-busy={!proposal.free || undefined}>
+                  <input type="radio" name={name} value={value} checked={choice === value} disabled={!proposal.free} onChange={() => setChoice(value)} />
+                  <span>
+                    <strong>{dayLabel(proposal.date)}</strong>
+                    <small>{proposal.start.slice(0, 5)} – {proposal.end.slice(0, 5)}{proposal.free ? "" : " · occupé"}</small>
+                  </span>
+                </label>
+              );
+            })}
+            <label className="chooser-option">
+              <input type="radio" name={name} value="other" checked={choice === "other"} onChange={() => setChoice("other")} />
+              <span><strong><CalendarClock size={14} aria-hidden="true" /> Autre créneau</strong><small>Choisir une autre date et heure</small></span>
+            </label>
+          </div>
+        </fieldset>
+      )}
 
       {choice === "other" && (
         <div className="chooser-other">

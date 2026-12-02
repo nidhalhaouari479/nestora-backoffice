@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
-import { getListingMarkupPct, listActiveLandlords, listFaculties, listFeatures } from "@/lib/catalog";
+import { getClientCommissionPct, getListingMarkupPct, listActiveLandlords, listFaculties, listFeatures } from "@/lib/catalog";
 import { ListingForm } from "../ListingForm";
 
 export const metadata: Metadata = { title: "Nouvelle maison" };
@@ -18,7 +18,7 @@ export default async function NewListingPage() {
           <p>Choisis le client propriétaire et au moins une faculté proche.</p>
         </div>
       </div>
-      <ListingForm landlords={landlords} faculties={faculties} features={features} markupPct={markupPct} />
+      <ListingForm landlords={landlords} faculties={faculties} features={features} markupPct={markupPct} clientPct={await getClientCommissionPct()} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CalendarDays, House } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
-import { getLandlord, getListingMarkupPct } from "@/lib/catalog";
+import { getLandlord, getClientCommissionPct, getListingMarkupPct } from "@/lib/catalog";
 import { LandlordForm } from "../LandlordForm";
 import { LandlordTabs } from "../LandlordTabs";
 import { ModePill } from "@/components/landlord/Records";
@@ -29,7 +29,7 @@ export default async function EditLandlordPage({ params }: PageProps<"/landlords
         </div>
       </div>
       <div className="tabs-row"><LandlordTabs id={landlord.id} current="profile" /><ModePill mode={landlord.management_mode ?? "delegated"} /></div>
-      <LandlordForm landlord={landlord} markupPct={await getListingMarkupPct()} />
+      <LandlordForm landlord={landlord} markupPct={await getListingMarkupPct()} clientPct={await getClientCommissionPct()} />
     </div>
   );
 }

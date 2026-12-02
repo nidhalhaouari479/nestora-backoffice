@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCheck } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { VISIT_STATUSES, formatDate } from "@/lib/students";
 import { VISIT_FILTERS, formatSlot, formatVisitDay, isPendingVisit, listVisits } from "@/lib/visits";
 import { Flash } from "@/components/admin/Flash";
 import { VisitChooser } from "@/components/visits/VisitChooser";
+import { CancelVisitButton } from "@/components/visits/CancelVisitButton";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { slotFreeness, visitWindow } from "@/lib/client-portal";
 import { cancelVisitAction, chooseVisitSlotAction, completeVisitAction } from "./actions";
@@ -98,15 +99,11 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                             <form action={completeVisitAction} className="inline-form">
                               <input type="hidden" name="id" value={visit.id} />
                               <input type="hidden" name="filter" value={filter} />
-                              <button type="submit" className="table-link">Visite effectuée</button>
+                              <button type="submit" className="visit-done"><CheckCheck size={14} aria-hidden="true" />Visite effectuée</button>
                             </form>
                           )}
                           {(pending || visit.status === "confirmed") && (
-                            <form action={cancelVisitAction} className="inline-form">
-                              <input type="hidden" name="id" value={visit.id} />
-                              <input type="hidden" name="filter" value={filter} />
-                              <button type="submit" className="danger-link">Annuler</button>
-                            </form>
+                            <CancelVisitButton visitId={visit.id} filter={filter} reference={visit.reference} confirmed={visit.status === "confirmed"} action={cancelVisitAction} />
                           )}
                         </div>
                       </td>

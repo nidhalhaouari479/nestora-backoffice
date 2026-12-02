@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth/session";
-import { getLandlord, getListingMarkupPct } from "@/lib/catalog";
+import { getClientCommissionPct, getLandlord, getListingMarkupPct } from "@/lib/catalog";
 import { todayInTunis } from "@/lib/calendar";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { activeContract, loadLandlordRecords, studentContacts } from "@/lib/landlord-records";
@@ -68,14 +68,14 @@ export default async function LandlordContractsPage({ params, searchParams }: Pa
         <ContractsTable contracts={records.contracts}
           action={canManage ? (contract) => <ContractActions kind="client" landlordId={landlord.id} id={contract.id} status={contract.status} returnTo={`/landlords/${landlord.id}/contracts`} hasDocument={Boolean(contract.document_url)} /> : undefined} />
       </TablePanel>
-      {canManage && <NewContractForm landlordId={landlord.id} mode={mode} markupPct={markupPct} today={today} />}
+      {canManage && <NewContractForm landlordId={landlord.id} mode={mode} markupPct={markupPct} clientPct={await getClientCommissionPct()} today={today} />}
 
       <TablePanel title="Contrats avec les étudiants" hint={`${LANDLORD_MODES[mode].signer}. Seuls les contrats « En vigueur » génèrent des lignes dans Finances.`}
         count={records.leases.length} empty="Aucun contrat étudiant.">
         <LeasesTable leases={records.leases} contacts={contacts}
           action={canManage ? (lease) => <ContractActions kind="lease" landlordId={landlord.id} id={lease.id} status={lease.status} returnTo={`/landlords/${landlord.id}/contracts`} hasDocument={Boolean(lease.document_url)} /> : undefined} />
       </TablePanel>
-      {canManage && <NewLeaseForm landlordId={landlord.id} mode={mode} houses={houses} cases={cases} today={today} markupPct={markupPct} />}
+      {canManage && <NewLeaseForm landlordId={landlord.id} mode={mode} houses={houses} cases={cases} today={today} markupPct={markupPct} clientPct={await getClientCommissionPct()} />}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/component
 import { PasswordInput } from "@/components/admin/PasswordInput";
 import { saveLandlordAction } from "./actions";
 
-export function LandlordForm({ landlord, markupPct }: { landlord?: Landlord; markupPct: number }) {
+export function LandlordForm({ landlord, markupPct, clientPct }: { landlord?: Landlord; markupPct: number; clientPct: number }) {
   const [state, action] = useActionState(saveLandlordAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
@@ -46,8 +46,8 @@ export function LandlordForm({ landlord, markupPct }: { landlord?: Landlord; mar
         )}
       </div>
       <p className="notice notice-info mode-share">
-        Part Nestora : le pourcentage des <Link href="/settings">Réglages</Link> ({markupPct} %), ajouté au prix saisi de chaque maison.
-        {direct ? " Le client encaisse le prix affiché et verse cette différence à Nestora." : " Nestora encaisse le prix affiché et verse au client son prix saisi."}
+        Part Nestora (<Link href="/settings">Réglages</Link>) : {markupPct} % ajouté au prix saisi pour l’étudiant + {clientPct} % retenu sur le prix saisi du client.
+        {direct ? " Le client encaisse le prix affiché et verse à Nestora les deux parts." : " Nestora encaisse le prix affiché et verse au client son prix saisi moins le pourcentage client."}
       </p>
       <div className="form-grid">
         <Field label={direct ? "Banque du client" : "Banque du client *"} name="bank_name" error={errors.bank_name}>
@@ -69,6 +69,9 @@ export function LandlordForm({ landlord, markupPct }: { landlord?: Landlord; mar
         </Field>
         <Field label="CIN / identifiant (optionnel)" name="national_id">
           <input id="national_id" name="national_id" defaultValue={v.text("national_id", landlord?.national_id)} placeholder="08123456" />
+        </Field>
+        <Field label="Matricule fiscal (optionnel)" name="tax_id" error={errors.tax_id} hint="Pour une société ou un propriétaire professionnel.">
+          <input id="tax_id" name="tax_id" defaultValue={v.text("tax_id", landlord?.tax_id)} placeholder="1234567/A/M/000" />
         </Field>
       </div>
 

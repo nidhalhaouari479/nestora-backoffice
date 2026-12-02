@@ -65,6 +65,9 @@ export function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "maison";
 }
 
+// Checked by the team from the client list: Approuvé → À vérifier → Refusé → Approuvé.
+export type LandlordVerification = "pending" | "approved" | "rejected";
+
 export type Landlord = {
   id: string;
   reference: string;
@@ -73,6 +76,8 @@ export type Landlord = {
   phone: string;
   email: string | null;
   national_id: string | null;
+  tax_id?: string | null; // matricule fiscal (migration 202611250007)
+  verification_status?: LandlordVerification; // migration 202611250008
   address: string | null;
   notes: string;
   is_active: boolean;
@@ -96,6 +101,10 @@ export type Faculty = {
   image_position: string;
   sort_order: number;
   is_active: boolean;
+  // Partner faculty (migration 202611250009): discount on the rent for the first months of a lease.
+  is_partner?: boolean;
+  partner_discount_pct?: number | null;
+  partner_discount_months?: number | null;
 };
 
 export type ListingRow = {
@@ -157,4 +166,9 @@ export type ListingDetail = {
 // Same formula as public.marked_up_price: entered price + Nestora percentage, rounded to the dinar.
 export function markedUpPrice(base: number, pct: number) {
   return Math.round((base * (100 + pct)) / 100);
+}
+
+// What the client receives: entered price − client percentage (same rounding as the monthly statements).
+export function clientNetPrice(base: number, clientPct: number) {
+  return Math.round(base * (100 - clientPct)) / 100;
 }

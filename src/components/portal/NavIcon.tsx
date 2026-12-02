@@ -1,6 +1,6 @@
 import {
   AlertTriangle, BarChart3, Bell, Building, Calendar, CalendarDays, CalendarRange, Check, Clock3, CreditCard, FileText, House,
-  IdCard, KeyRound, LayoutGrid, LayoutTemplate, ListChecks, Megaphone, ScrollText, Settings, ShieldCheck, SlidersHorizontal, UserCheck, UserCog, Users, KeySquare,
+  IdCard, KeyRound, LayoutGrid, LayoutTemplate, ListChecks, Megaphone, ScrollText, Settings, ShieldCheck, SlidersHorizontal, UserCheck, UserCog, Users, KeySquare, WalletCards,
 } from "lucide-react";
 import type { NavIcon as NavIconName } from "@/lib/auth/permissions";
 
@@ -31,6 +31,7 @@ const ICONS = {
   "users-cog": UserCog,
   scroll: ScrollText,
   contact: IdCard,
+  wallet: WalletCards,
 } satisfies Record<NavIconName, unknown>;
 
 export function NavIcon({ name, size = 18, strokeWidth = 1.8 }: { name: NavIconName; size?: number; strokeWidth?: number }) {

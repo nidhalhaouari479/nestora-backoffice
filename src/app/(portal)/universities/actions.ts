@@ -27,6 +27,15 @@ export async function saveFacultyAction(_state: ActionState, formData: FormData)
   const hasImage = image instanceof File && image.size > 0;
   const imageError = hasImage ? validatePhoto(image) : null;
   if (imageError) fieldErrors.image = imageError;
+  const isPartner = formData.get("is_partner") === "on";
+  const discountText = text(formData, "partner_discount_pct").replace(",", ".");
+  const monthsText = text(formData, "partner_discount_months");
+  const discount = Number(discountText);
+  const months = Number(monthsText);
+  if (isPartner) {
+    if (discountText === "" || !Number.isFinite(discount) || discount <= 0 || discount > 100) fieldErrors.partner_discount_pct = "Pourcentage entre 0,5 et 100.";
+    if (monthsText === "" || !Number.isInteger(months) || months < 1 || months > 24) fieldErrors.partner_discount_months = "Nombre de mois entre 1 et 24.";
+  }
   if (Object.keys(fieldErrors).length) return fail("Corrige les champs signalés.", fieldErrors);
 
   let imageUrl = text(formData, "image_url") || null;
@@ -45,6 +54,9 @@ export async function saveFacultyAction(_state: ActionState, formData: FormData)
     image_url: imageUrl,
     sort_order: Number(text(formData, "sort_order")) || 0,
     is_active: formData.get("is_active") === "on",
+    is_partner: isPartner,
+    partner_discount_pct: isPartner ? discount : null,
+    partner_discount_months: isPartner ? months : null,
   };
 
   const supabase = await createSupabaseServerClient();

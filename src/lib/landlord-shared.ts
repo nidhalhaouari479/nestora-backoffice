@@ -40,8 +40,9 @@ export type ContractStatus = (typeof CONTRACT_STATUS_VALUES)[number];
 export type StatementStatus = "due" | "collected" | "settled";
 
 export type LandlordContract = {
-  id: string; reference: string; landlord_id: string; management_mode: LandlordMode; commission_rate: number;
+  id: string; reference: string; landlord_id: string; management_mode: LandlordMode; commission_rate: number; client_commission_rate?: number;
   start_date: string; end_date: string | null; status: ContractStatus; signed_on: string | null; document_url: string | null; document_path?: string | null; notes: string; created_at: string;
+  end_reason?: string | null;
 } & ClientRef;
 
 // Client of a record, filled in when lists cover every client (team pages).
@@ -49,13 +50,14 @@ export type ClientRef = { landlord_name?: string; landlord_reference?: string };
 
 export type LeaseContract = {
   id: string; reference: string; landlord_id: string; listing_id: string; listing_title: string; rental_case_id: string | null; student_id: string | null;
-  student_name: string; student_phone: string; monthly_rent_tnd: number; owner_rent_tnd?: number; deposit_tnd: number; start_date: string; end_date: string;
+  student_name: string; student_phone: string; monthly_rent_tnd: number; owner_rent_tnd?: number; client_commission_pct?: number; partner_discount_pct?: number; partner_discount_months?: number; deposit_tnd: number; start_date: string; end_date: string;
   collected_by: LandlordMode; status: ContractStatus; signed_on: string | null; document_url: string | null; document_path?: string | null; notes: string; created_at: string;
 } & ClientRef;
 
 export type Statement = {
   id: string; landlord_id: string; lease_contract_id: string; month: string; management_mode: LandlordMode;
   rent_tnd: number; commission_rate: number; commission_tnd: number; net_to_landlord_tnd: number; status: StatementStatus;
+  client_commission_rate?: number; client_commission_tnd?: number; partner_discount_pct?: number; partner_discount_tnd?: number;
   collected_at: string | null; settled_at: string | null; payment_reference: string | null;
   lease_reference: string; listing_title: string; student_name: string; student_id: string | null;
 } & ClientRef;
@@ -106,6 +108,11 @@ export function money(value: number) {
 
 export function rate(value: number) {
   return `${moneyFormat.format(Number(value))} %`;
+}
+
+// The two Nestora percentages: "+10 % étudiant · −5 % client".
+export function ratesLabel(student: number, client: number | undefined) {
+  return `+${rate(student)} étudiant · −${rate(Number(client ?? 0))} client`;
 }
 
 export function monthLabel(month: string) {

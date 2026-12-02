@@ -31,7 +31,7 @@ export default async function ClientFinancesPage({ searchParams }: PageProps<"/c
       <div className="page-heading">
         <div>
           <h2>Finances</h2>
-          <p>{info.label} · Ton prix saisi te revient ; la part Nestora est le pourcentage ajouté au prix affiché aux étudiants.</p>
+          <p>{info.label} · Nestora ajoute un pourcentage au prix payé par l’étudiant et retient un pourcentage sur ton prix saisi ; le net indiqué te revient.</p>
         </div>
       </div>
 

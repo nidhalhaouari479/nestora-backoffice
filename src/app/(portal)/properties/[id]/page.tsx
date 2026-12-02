@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
-import { getListing, getListingMarkupPct, listActiveLandlords, listFaculties, listFeatures, listingStatus } from "@/lib/catalog";
+import { getListing, getClientCommissionPct, getListingMarkupPct, listActiveLandlords, listFaculties, listFeatures, listingStatus } from "@/lib/catalog";
 import { ListingForm } from "../ListingForm";
 
 export const metadata: Metadata = { title: "Modifier la maison" };
@@ -24,7 +24,7 @@ export default async function EditListingPage({ params }: PageProps<"/properties
           )}
         </div>
       </div>
-      <ListingForm listing={listing} landlords={landlords} faculties={faculties} features={features} markupPct={markupPct} />
+      <ListingForm listing={listing} landlords={landlords} faculties={faculties} features={features} markupPct={markupPct} clientPct={await getClientCommissionPct()} />
     </div>
   );
 }

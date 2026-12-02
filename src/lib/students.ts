@@ -140,3 +140,43 @@ export async function getProfileChanges(profileId: string) {
   }
   return (data ?? []) as ProfileChange[];
 }
+
+// Wallet + referral code of a student (migration 202611250001_wallet_referrals.sql). null = unavailable.
+export type StudentWallet = {
+  balance_tnd: number;
+  referral_code: string;
+  start_amount_tnd: number;
+  created_at: string;
+  transactions: { id: string; kind: "start_bonus" | "referral_owner" | "referral_user"; amount_tnd: number; balance_after_tnd: number; label: string; created_at: string }[];
+  referrals: {
+    id: string; code: string; status: "pending" | "rewarded" | "cancelled"; created_at: string; rewarded_at: string | null;
+    owner_reward_tnd: number; user_reward_tnd: number; role: "owner" | "user";
+    other_profile_id: string | null; other_name: string | null; case_reference: string | null;
+  }[];
+};
+
+export const WALLET_KINDS: Record<StudentWallet["transactions"][number]["kind"], string> = {
+  start_bonus: "Montant de départ",
+  referral_owner: "Parrainage (parrain)",
+  referral_user: "Code utilisé (filleul)",
+};
+
+export const REFERRAL_STATUSES: Record<StudentWallet["referrals"][number]["status"], { label: string; tone: Tone }> = {
+  pending: { label: "En attente du paiement", tone: "warning" },
+  rewarded: { label: "Récompensé", tone: "success" },
+  cancelled: { label: "Annulé", tone: "neutral" },
+};
+
+export function formatTnd(value: number | string) {
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(value))} TND`;
+}
+
+export async function getStudentWallet(profileId: string) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("staff_student_wallet", { p_profile_id: profileId } as never);
+  if (error) {
+    console.warn(`[students] staff_student_wallet: ${error.message}`);
+    return null;
+  }
+  return data as StudentWallet | null;
+}

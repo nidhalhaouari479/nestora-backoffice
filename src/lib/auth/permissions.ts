@@ -12,14 +12,14 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 export type NavIcon =
   | "grid" | "user-check" | "list" | "check" | "calendar-range" | "alert" | "home" | "shield" | "calendar"
   | "users" | "calendar-days" | "clock" | "key" | "file" | "card" | "key-round" | "chart" | "layout"
-  | "building" | "sliders" | "settings" | "bell" | "megaphone" | "users-cog" | "scroll" | "contact";
+  | "building" | "sliders" | "settings" | "bell" | "megaphone" | "users-cog" | "scroll" | "contact" | "wallet";
 
 export type Section = {
   slug: string;
   label: string;
   permission: string;
   icon: NavIcon;
-  badge?: "open_tasks" | "payments_to_verify";
+  badge?: "open_tasks" | "payments_to_verify" | "verifications_pending";
   // Shown on the Access Denied screen (AP1A_18).
   deniedAction: string;
 };
@@ -48,16 +48,20 @@ export const NAV_GROUPS: { label: string; sections: Section[] }[] = [
     sections: [
       { slug: "students", label: "Étudiants", permission: "students.view", icon: "users", deniedAction: "de consulter les dossiers étudiants" },
       { slug: "visits", label: "Visites", permission: "visits.view", icon: "calendar-days", deniedAction: "de gérer les visites" },
+      { slug: "holds", label: "Hold 24h", permission: "holds.view", icon: "clock", deniedAction: "de consulter les options 24 h des étudiants" },
+      { slug: "verifications", label: "Demandes de vérification", permission: "verifications.manage", icon: "shield", badge: "verifications_pending", deniedAction: "de traiter les demandes de vérification des étudiants" },
+      { slug: "wallets", label: "Wallet", permission: "wallets.view", icon: "wallet", deniedAction: "de consulter les portefeuilles et les parrainages" },
     ],
   },
   {
     label: "Contrats & finances",
     sections: [
       { slug: "student-contracts", label: "Contrats étudiants", permission: "landlords.view", icon: "file", deniedAction: "de consulter les contrats avec les étudiants" },
-      { slug: "client-contracts", label: "Contrats clients", permission: "landlords.view", icon: "scroll", deniedAction: "de consulter les contrats avec les clients" },
-      { slug: "finance-direct", label: "Finances · responsables", permission: "landlord_finance.manage", icon: "chart", deniedAction: "de consulter les finances des clients responsables" },
-      { slug: "finance-delegated", label: "Finances · mandat Nestora", permission: "landlord_finance.manage", icon: "card", deniedAction: "de consulter les finances des clients en mandat complet" },
-      { slug: "finance-students", label: "Finances étudiants", permission: "landlord_finance.manage", icon: "key-round", deniedAction: "de consulter les paiements des étudiants" },
+      { slug: "client-contracts", label: "Contrats clients", permission: "landlords.view", icon: "file", deniedAction: "de consulter les contrats avec les clients" },
+      { slug: "booking-payments", label: "Paiements de réservation", permission: "payments.view", icon: "file", badge: "payments_to_verify", deniedAction: "de consulter les paiements de réservation" },
+      { slug: "rents", label: "Loyers mensuels", permission: "landlord_finance.manage", icon: "file", deniedAction: "de consulter les loyers mensuels" },
+      { slug: "settlements", label: "Commissions & reversements", permission: "landlord_finance.manage", icon: "file", deniedAction: "de consulter les commissions et reversements" },
+      { slug: "refunds", label: "Remboursements & corrections", permission: "payments.view", icon: "file", deniedAction: "de consulter les remboursements et corrections" },
     ],
   },
   {

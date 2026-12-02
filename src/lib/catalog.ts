@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Reads for clients, faculties, features and houses. Reads use the staff session, so RLS decides what each role can see.
@@ -9,16 +10,30 @@ function escapeLike(value: string) {
   return value.replace(/[%_,()]/g, " ").trim();
 }
 
-export async function listLandlords({ q = "", status = "all" }: { q?: string; status?: string } = {}) {
+export async function listLandlords({ q = "", status = "all", type = "all" }: { q?: string; status?: string; type?: string } = {}) {
   const supabase = await createSupabaseServerClient();
   let query = supabase.from("landlords").select("*, listings(count)").order("created_at", { ascending: false }).limit(200);
   if (status === "active") query = query.eq("is_active", true);
   if (status === "inactive") query = query.eq("is_active", false);
+  if (type === "direct" || type === "delegated") query = query.eq("management_mode", type);
   const term = escapeLike(q);
   if (term) query = query.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%,reference.ilike.%${term}%`);
   const { data, error } = await query;
   if (error) throw new Error(`landlords: ${error.message}`);
   return (data ?? []) as (Landlord & { listings: { count: number }[] })[];
+}
+
+// Counters shown above the client list (every client, whatever the filters).
+export async function getLandlordSummary() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("landlords").select("is_active, management_mode");
+  const rows = (data ?? []) as { is_active: boolean; management_mode: string | null }[];
+  return {
+    total: rows.length,
+    active: rows.filter((row) => row.is_active).length,
+    delegated: rows.filter((row) => (row.management_mode ?? "delegated") === "delegated").length,
+    direct: rows.filter((row) => row.management_mode === "direct").length,
+  };
 }
 
 export async function getLandlord(id: string) {
@@ -92,9 +107,19 @@ export async function getFeature(id: string) {
   return data as Feature | null;
 }
 
-// Nestora percentage added to every house price (Réglages). 0 before migration 202611090007.
-export async function getListingMarkupPct() {
+// Réglages row, read once per request.
+const loadSettingsRow = cache(async () => {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.from("app_settings").select("*").eq("id", true).maybeSingle();
-  return Number((data as { listing_markup_pct?: number } | null)?.listing_markup_pct ?? 0);
+  return data as { listing_markup_pct?: number; client_commission_pct?: number } | null;
+});
+
+// Student percentage: ADDED to every house price (Réglages). 0 before migration 202611090007.
+export async function getListingMarkupPct() {
+  return Number((await loadSettingsRow())?.listing_markup_pct ?? 0);
+}
+
+// Client percentage: RETAINED on the price entered for the owner (Réglages). 0 before migration 202611250006.
+export async function getClientCommissionPct() {
+  return Number((await loadSettingsRow())?.client_commission_pct ?? 0);
 }
