@@ -33,16 +33,50 @@ export async function confirmVisitAction(formData: FormData) {
   back(formData, "saved=confirmed");
 }
 
-export async function cancelVisitAction(formData: FormData) {
+export type VisitActionResult = { ok: true; message: string } | { ok: false; error: string };
+
+const missing = (code?: string) => code === "PGRST202" || code === "42883";
+
+// Cancels a visit with a reason shown to the student (migration 202612080021). Without the migration,
+// falls back to the plain cancellation when no reason is needed by the database.
+export async function cancelVisitAction(formData: FormData): Promise<VisitActionResult> {
   const staff = await requirePermission("visits.view", "visits");
   const id = text(formData, "id");
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("staff_cancel_visit", { p_id: id } as never);
-  if (error) back(formData, `error=${encodeURIComponent(error.code === "42501" ? "Tu n’as pas le droit d’annuler cette visite." : error.message)}&visit=${id}`);
+  const reason = text(formData, "reason");
+  if (reason.length < 3) return { ok: false, error: "Indique le motif de l’annulation : il sera affiché à l’étudiant." };
+  if (reason.length > 300) return { ok: false, error: "Le motif est trop long (300 caractères maximum)." };
 
-  await audit("visit_cancelled", staff.userId, "visits", { visit_id: id });
+  const supabase = await createSupabaseServerClient();
+  let { error } = await supabase.rpc("staff_cancel_visit_reason", { p_id: id, p_reason: reason } as never);
+  if (error && missing(error.code)) ({ error } = await supabase.rpc("staff_cancel_visit", { p_id: id } as never));
+  if (error) return { ok: false, error: error.code === "42501" ? "Tu n’as pas le droit d’annuler cette visite." : error.message };
+
+  await audit("visit_cancelled", staff.userId, "visits", { visit_id: id, reason });
   revalidatePath("/visits");
-  back(formData, "saved=cancelled");
+  revalidatePath("/planning");
+  return { ok: true, message: "Visite annulée. L’étudiant voit le motif dans Mes visites." };
+}
+
+// Proposes two other one-hour slots (free in the AlmaDwell and client calendars); the student picks one in the app.
+export async function proposeVisitAlternativesAction(formData: FormData): Promise<VisitActionResult> {
+  const staff = await requirePermission("visits.view", "visits");
+  const id = text(formData, "id");
+  const slots = [1, 2].map((index) => ({ date: text(formData, `date${index}`), hour: Number(formData.get(`hour${index}`)) }));
+  if (slots.some((slot) => !/^\d{4}-\d{2}-\d{2}$/.test(slot.date) || !Number.isInteger(slot.hour))) {
+    return { ok: false, error: "Choisis la date et l’heure des deux créneaux." };
+  }
+  if (slots[0].date === slots[1].date && slots[0].hour === slots[1].hour) return { ok: false, error: "Les deux créneaux doivent être différents." };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("staff_propose_visit_alternatives", { p_id: id, p_slots: slots } as never);
+  if (error) {
+    if (missing(error.code)) return { ok: false, error: "Fonction indisponible : applique les migrations 202612080020 et 202612080021." };
+    return { ok: false, error: error.code === "42501" ? "Tu n’as pas le droit de modifier cette visite." : error.message };
+  }
+
+  await audit("visit_alternatives_proposed", staff.userId, "visits", { visit_id: id, slots });
+  revalidatePath("/visits");
+  return { ok: true, message: "Deux créneaux proposés : l’étudiant choisit dans Mes visites, la visite sera alors confirmée." };
 }
 
 // The student came to the appointment: the visit counts in their 3 free visits (unless they rent the house).

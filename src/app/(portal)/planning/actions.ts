@@ -5,7 +5,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { audit } from "@/lib/auth/audit";
 import { runCalendarChange, type CalendarActionResult } from "@/lib/calendar-actions";
 
-// Nestora calendar (team availability).
+// AlmaDwell calendar (team availability).
 export async function nestoraCalendarAction(formData: FormData): Promise<CalendarActionResult> {
   const staff = await requirePermission("planning.manage", "planning");
   const result = await runCalendarChange(null, formData, staff.userId);

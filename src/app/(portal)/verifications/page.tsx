@@ -4,12 +4,12 @@ import { BadgeCheck, Clock3, FileText, Phone, Search, XCircle } from "lucide-rea
 import { requireStaff } from "@/lib/auth/session";
 import { formatDate } from "@/lib/students";
 import {
-  DOCUMENT_LABELS, KIND_LABELS, STATUS_LABELS, fileLabels, isImage, listVerifications, signDocuments,
+  DOCUMENT_LABELS, KIND_LABELS, NAME_CHANGE_STATUS, STATUS_LABELS, fileLabels, isImage, listNameChanges, listVerifications, signDocuments,
   type VerificationKind, type VerificationStatus,
 } from "@/lib/verifications";
 import { Flash } from "@/components/admin/Flash";
 import { Select } from "@/components/admin/Select";
-import { ApproveDialog, RejectDialog } from "./ReviewDialogs";
+import { ApproveDialog, CorrectionDialog, NameChangeDialogs, RejectDialog } from "./ReviewDialogs";
 
 export const metadata: Metadata = { title: "Demandes de vérification" };
 
@@ -27,7 +27,10 @@ export default async function VerificationsPage({ searchParams }: PageProps<"/ve
   const status = TABS.some((tab) => tab.id === read("status")) ? read("status") : "pending";
   const kind = Object.hasOwn(KIND_LABELS, read("kind")) ? (read("kind") as VerificationKind) : "";
   const q = read("q");
-  const { counts, items, error } = await listVerifications({ status, kind, q });
+  const [{ counts, items, error }, nameChanges] = await Promise.all([
+    listVerifications({ status, kind, q }),
+    listNameChanges(status === "all" ? "all" : status),
+  ]);
   const links = await signDocuments(items.flatMap((item) => item.file_paths));
 
   const query = (next: Record<string, string>) => {
@@ -152,7 +155,9 @@ export default async function VerificationsPage({ searchParams }: PageProps<"/ve
                             <RejectDialog id={item.id} summary={summary} returnTo={returnTo} />
                             <ApproveDialog id={item.id} summary={summary} returnTo={returnTo} />
                           </span>
-                        ) : <span className="muted">Traitée</span>}
+                        ) : item.status === "approved"
+                          ? <CorrectionDialog id={item.id} summary={summary} returnTo={returnTo} />
+                          : <span className="muted">Traitée</span>}
                       </td>
                     </tr>
                   );
@@ -162,6 +167,47 @@ export default async function VerificationsPage({ searchParams }: PageProps<"/ve
           </div>
         )}
       </section>
+
+      {nameChanges && !kind && (
+        <section className="panel table-panel">
+          <header className="panel-header table-panel-header">
+            <div>
+              <h3>Modifications du nom <span className="muted">({nameChanges.length})</span></h3>
+              <p>Une fois l’identité envoyée, l’étudiant ne peut plus changer son nom lui-même : compare la demande avec la pièce d’identité avant de l’appliquer.</p>
+            </div>
+          </header>
+          {nameChanges.length === 0 ? <p className="panel-empty">Aucune demande de modification du nom.</p> : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>Étudiant</th><th>Nom actuel</th><th>Nom demandé</th><th>Pièce d’identité</th><th>Demandée le</th><th>Statut</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                  {nameChanges.map((item) => {
+                    const current = `${item.current_first_name ?? ""} ${item.current_last_name ?? ""}`.trim() || "—";
+                    const asked = `${item.first_name} ${item.last_name}`;
+                    return (
+                      <tr key={item.id}>
+                        <td>{item.student.profile_id ? <Link href={`/students/${item.student.profile_id}`} className="text-link">{current}</Link> : current}<small>{item.student.email ?? "—"}</small></td>
+                        <td>{current}</td>
+                        <td><strong>{asked}</strong></td>
+                        <td>{item.identity ? <>{DOCUMENT_LABELS[item.identity.document_type]}{item.identity.document_number && <small className="mono">N° {item.identity.document_number}</small>}<small>{STATUS_LABELS[item.identity.status]?.label ?? item.identity.status}</small></> : <span className="muted">Aucune</span>}</td>
+                        <td className="nowrap">{formatDate(item.created_at, true)}</td>
+                        <td>
+                          <span className={`pill pill-${NAME_CHANGE_STATUS[item.status].tone}`}>{NAME_CHANGE_STATUS[item.status].label}</span>
+                          {item.reviewed_at && <small>{formatDate(item.reviewed_at, true)}{item.reviewer_name ? ` · ${item.reviewer_name}` : ""}</small>}
+                          {item.review_note && <small className={item.status === "rejected" ? "verif-warning" : undefined}>« {item.review_note} »</small>}
+                        </td>
+                        <td className="table-actions">
+                          {item.status === "pending" ? <NameChangeDialogs id={item.id} summary={`${current} → ${asked}`} returnTo={returnTo} /> : <span className="muted">Traitée</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

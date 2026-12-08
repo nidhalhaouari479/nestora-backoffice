@@ -41,14 +41,14 @@ function DocLink({ url }: { url: string | null }) {
   return url ? <a href={url} target="_blank" rel="noreferrer" className="table-link"><FileText size={14} aria-hidden="true" />Ouvrir</a> : <span className="muted">—</span>;
 }
 
-// The contract in force with Nestora, as a definition list.
+// The contract in force with AlmaDwell, as a definition list.
 export function ContractSummary({ contract, mode }: { contract: LandlordContract | null; mode: LandlordMode }) {
   const info = LANDLORD_MODES[contract?.management_mode ?? mode];
-  if (!contract) return <p className="panel-empty">Aucun contrat en vigueur avec Nestora.</p>;
+  if (!contract) return <p className="panel-empty">Aucun contrat en vigueur avec AlmaDwell.</p>;
   const items: [string, ReactNode][] = [
     ["Référence", <span key="ref" className="mono">{contract.reference}</span>],
     ["Type de contrat", info.label],
-    ["Pourcentages Nestora", `${ratesLabel(contract.commission_rate, contract.client_commission_rate)} (sur le prix saisi)`],
+    ["Pourcentages AlmaDwell", `${ratesLabel(contract.commission_rate, contract.client_commission_rate)} (sur le prix saisi)`],
     ["Période", periodLabel(contract.start_date, contract.end_date)],
     ["Signé le", dayLabel(contract.signed_on)],
     ["Statut", <Pill key="status" status={CONTRACT_STATUS[contract.status]} />],
@@ -129,7 +129,7 @@ export function LeasesTable({ leases, contacts, action, showClient = false }: { 
 export function StatementsTable({ statements, action, showClient = false }: { statements: Statement[]; action?: (statement: Statement) => ReactNode; showClient?: boolean }) {
   return (
     <table className="data-table">
-      <thead><tr><th>Mois</th>{showClient && <th>Client</th>}<th>Maison · étudiant</th><th>Encaissé par</th><th>Loyer étudiant</th><th>Part Nestora</th><th>Net client</th><th>Statut</th>{action && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+      <thead><tr><th>Mois</th>{showClient && <th>Client</th>}<th>Maison · étudiant</th><th>Encaissé par</th><th>Loyer étudiant</th><th>Part AlmaDwell</th><th>Net client</th><th>Statut</th>{action && <th><span className="sr-only">Actions</span></th>}</tr></thead>
       <tbody>
         {statements.map((row) => {
           const direct = row.management_mode === "direct";
@@ -138,7 +138,7 @@ export function StatementsTable({ statements, action, showClient = false }: { st
               <td className="nowrap"><strong>{monthLabel(row.month)}</strong><small className="mono">{row.lease_reference}</small></td>
               {showClient && <ClientCell id={row.landlord_id} name={row.landlord_name} reference={row.landlord_reference} page="finances" />}
               <td>{row.listing_title}<small>{row.student_name}</small></td>
-              <td className="nowrap">{direct ? "Client" : "Nestora"}</td>
+              <td className="nowrap">{direct ? "Client" : "AlmaDwell"}</td>
               <td className="nowrap">{money(row.rent_tnd)}{Number(row.partner_discount_tnd ?? 0) > 0 && <small className="partner-note">★ réduction faculté −{money(row.partner_discount_tnd ?? 0)}</small>}</td>
               <td className="nowrap">{money(row.commission_tnd)}<small>+{rate(row.commission_rate)} étudiant{Number(row.client_commission_tnd ?? 0) > 0 ? ` · −${rate(row.client_commission_rate ?? 0)} client (${money(row.client_commission_tnd ?? 0)})` : ""}</small></td>
               <td className="nowrap">{money(row.net_to_landlord_tnd)}</td>
@@ -159,13 +159,13 @@ export function FinanceKpis({ mode, statements, audience }: { mode: LandlordMode
   const kpis = mode === "direct"
     ? [
       { tone: "sand", icon: Banknote, label: you ? "Loyers encaissés par toi" : "Loyers encaissés par le client", value: money(totals.rent), hint: `${statements.length} loyer${statements.length > 1 ? "s" : ""}` },
-      { tone: "blue", icon: Percent, label: "Part Nestora", value: money(totals.commission), hint: "Total sur la période" },
-      { tone: "pink", icon: ArrowUpRight, label: you ? "Part Nestora à payer" : "Part Nestora à recevoir", value: money(totals.commissionDue), hint: totals.commissionDue ? "À verser à Nestora" : "Rien en attente" },
-      { tone: "green", icon: HandCoins, label: you ? "Part Nestora payée" : "Part Nestora reçue", value: money(totals.commissionPaid), hint: "Réglée à Nestora" },
+      { tone: "blue", icon: Percent, label: "Part AlmaDwell", value: money(totals.commission), hint: "Total sur la période" },
+      { tone: "pink", icon: ArrowUpRight, label: you ? "Part AlmaDwell à payer" : "Part AlmaDwell à recevoir", value: money(totals.commissionDue), hint: totals.commissionDue ? "À verser à AlmaDwell" : "Rien en attente" },
+      { tone: "green", icon: HandCoins, label: you ? "Part AlmaDwell payée" : "Part AlmaDwell reçue", value: money(totals.commissionPaid), hint: "Réglée à AlmaDwell" },
     ]
     : [
-      { tone: "sand", icon: Banknote, label: "Loyers attendus", value: money(totals.rentAwaited), hint: "Pas encore payés à Nestora" },
-      { tone: "blue", icon: CircleDollarSign, label: "Part Nestora", value: money(totals.commission), hint: "Total sur la période" },
+      { tone: "sand", icon: Banknote, label: "Loyers attendus", value: money(totals.rentAwaited), hint: "Pas encore payés à AlmaDwell" },
+      { tone: "blue", icon: CircleDollarSign, label: "Part AlmaDwell", value: money(totals.commission), hint: "Total sur la période" },
       { tone: "yellow", icon: Wallet, label: you ? "À te verser" : "À verser au client", value: money(totals.toPayOut), hint: "Loyers encaissés, versement à faire" },
       { tone: "green", icon: ArrowDownLeft, label: you ? "Déjà versé" : "Versé au client", value: money(totals.paidOut), hint: "Prix saisi du client" },
     ];

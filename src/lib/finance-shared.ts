@@ -106,7 +106,7 @@ export const STORED_SOURCE: Record<string, string> = {
 
 export const VERIFY_METHODS = ["Virement bancaire", "Carte / prestataire", "Espèces enregistrées"] as const;
 
-export const RECIPIENT: Record<string, string> = { nestora: "Nestora", landlord: "Propriétaire" };
+export const RECIPIENT: Record<string, string> = { nestora: "AlmaDwell", landlord: "Propriétaire" };
 
 // ---------------------------------------------------------------------------
 // Loyers mensuels
@@ -121,7 +121,7 @@ export const RENT_STATUS: Record<RentStatus, StatusLabel> = {
   reported: { label: "Déclaré payé", tone: "info" },
 };
 
-export const RENT_SOURCES_NESTORA = ["Relevé bancaire Nestora consulté", "Prestataire de paiement confirmé"] as const;
+export const RENT_SOURCES_NESTORA = ["Relevé bancaire AlmaDwell consulté", "Prestataire de paiement confirmé"] as const;
 export const RENT_SOURCES_OWNER = ["Déclaration écrite du propriétaire", "Reçu remis par le propriétaire", "Confirmation directe du propriétaire"] as const;
 
 // ---------------------------------------------------------------------------
@@ -160,3 +160,29 @@ export const CORRECTION_SOURCES = ["Relevé bancaire consulté", "Prestataire de
 
 // Roles allowed to approve a financial decision (never the person who proposed it).
 export const APPROVER_ROLES = ["super_admin", "finance", "operations_manager"];
+
+// ---------------------------------------------------------------------------
+// Loyers mensuels · démarches des étudiants (Mon loyer, migration 202612080041_student_rent.sql)
+// ---------------------------------------------------------------------------
+export type StudentSubmissionStatus = "ready" | "submitted" | "validated" | "correction" | "cancelled";
+
+export const STUDENT_SUBMISSION_STATUS: Record<StudentSubmissionStatus, StatusLabel> = {
+  ready: { label: "Espèces prêtes · collecte en attente", tone: "info" },
+  submitted: { label: "Justificatif à vérifier", tone: "warning" },
+  validated: { label: "Validé", tone: "success" },
+  correction: { label: "Correction demandée", tone: "danger" },
+  cancelled: { label: "Annulé", tone: "neutral" },
+};
+
+export type StudentDelayStatus = "pending" | "approved" | "rejected" | "reported";
+
+export const STUDENT_DELAY_STATUS: Record<StudentDelayStatus, StatusLabel> = {
+  pending: { label: "Délai demandé · à décider", tone: "warning" },
+  approved: { label: "Délai accordé", tone: "success" },
+  rejected: { label: "Délai refusé", tone: "danger" },
+  reported: { label: "Retard signalé", tone: "info" },
+};
+
+// Independent check required before validating a student's proof (never the proof alone).
+export const STUDENT_RENT_SOURCES_NESTORA = ["Relevé bancaire AlmaDwell consulté", "Journal de caisse et reçu signé contrôlés"] as const;
+export const STUDENT_RENT_SOURCES_OWNER = ["Confirmation directe du propriétaire", "Déclaration écrite du propriétaire", "Reçu remis par le propriétaire"] as const;

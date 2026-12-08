@@ -24,7 +24,7 @@ type Props = {
   selectableKinds?: CalendarKind[];
   ruleKinds?: CalendarKind[];
   // Display only (the stored kinds do not change): kinds shown as another one, and label overrides.
-  // E.g. the client portal shows staff meetings ("client_meeting", "other") as "Rendez-vous avec Nestora".
+  // E.g. the client portal shows staff meetings ("client_meeting", "other") as "Rendez-vous avec AlmaDwell".
   legend?: CalendarKind[];
   displayAs?: Partial<Record<CalendarKind, CalendarKind>>;
   labels?: Partial<Record<CalendarKind, { label: string; short: string }>>;

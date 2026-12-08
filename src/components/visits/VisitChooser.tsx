@@ -24,7 +24,7 @@ function dayLabel(iso: string) {
 }
 
 // Accept one of the student's proposals, or pick another one-hour slot (8:00 → 19:00).
-// The database confirms only if the slot is free in the Nestora calendar AND the client's calendar.
+// The database confirms only if the slot is free in the AlmaDwell calendar AND the client's calendar.
 export function VisitChooser({ visitId, proposals, minDate, maxDate, action, compact = false }: Props) {
   const router = useRouter();
   const firstFree = proposals.find((proposal) => proposal.free);

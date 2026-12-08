@@ -47,7 +47,7 @@ export function FacultyForm({ faculty, order }: { faculty?: Faculty; order: Facu
         <input type="checkbox" name="is_partner" checked={partner} onChange={(event) => setPartner(event.target.checked)} />
         <span>★ Faculté partenaire</span>
       </label>
-      <p className="field-hint">Les étudiants voient une étoile sur cette faculté. Ceux dont la faculté est vérifiée ont une réduction sur leur loyer pendant les premiers mois du bail, payée par Nestora.</p>
+      <p className="field-hint">Les étudiants voient une étoile sur cette faculté. Ceux dont la faculté est vérifiée ont une réduction sur leur loyer pendant les premiers mois du bail, payée par AlmaDwell.</p>
       {partner && (
         <div className="form-grid">
           <Field label="Réduction sur le loyer (%) *" name="partner_discount_pct" error={errors.partner_discount_pct} hint="Appliquée au loyer payé par l’étudiant.">

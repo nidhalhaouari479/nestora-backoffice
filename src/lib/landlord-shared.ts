@@ -11,20 +11,20 @@ export const LANDLORD_MODES: Record<LandlordMode, {
   direct: {
     label: "Client responsable",
     short: "Responsable",
-    rateLabel: "Part Nestora",
-    summary: "Le client est en contact avec l’étudiant, encaisse lui-même le loyer et verse chaque mois à Nestora sa part (le pourcentage ajouté au prix).",
-    rentFlow: "L’étudiant paie le prix affiché au client. Le client verse chaque mois à Nestora la différence avec son prix saisi.",
+    rateLabel: "Part AlmaDwell",
+    summary: "Le client est en contact avec l’étudiant, encaisse lui-même le loyer et verse chaque mois à AlmaDwell sa part (le pourcentage ajouté au prix).",
+    rentFlow: "L’étudiant paie le prix affiché au client. Le client verse chaque mois à AlmaDwell la différence avec son prix saisi.",
     studentAccess: "Voit toutes les coordonnées des étudiants qui louent ses maisons.",
     signer: "Signé entre le client et l’étudiant",
   },
   delegated: {
-    label: "Mandat complet Nestora",
-    short: "Mandat Nestora",
-    rateLabel: "Part Nestora",
-    summary: "Le client confie tout à Nestora : Nestora encaisse le loyer, garde sa part (le pourcentage ajouté au prix) et lui verse son prix saisi.",
-    rentFlow: "L’étudiant paie le prix affiché à Nestora. Nestora garde sa part et verse au client son prix saisi.",
+    label: "Mandat complet AlmaDwell",
+    short: "Mandat AlmaDwell",
+    rateLabel: "Part AlmaDwell",
+    summary: "Le client confie tout à AlmaDwell : AlmaDwell encaisse le loyer, garde sa part (le pourcentage ajouté au prix) et lui verse son prix saisi.",
+    rentFlow: "L’étudiant paie le prix affiché à AlmaDwell. AlmaDwell garde sa part et verse au client son prix saisi.",
     studentAccess: "Voit uniquement le nom et le numéro des étudiants.",
-    signer: "Signé par Nestora pour le compte du client",
+    signer: "Signé par AlmaDwell pour le compte du client",
   },
 };
 
@@ -65,17 +65,17 @@ export type Statement = {
 // What each status means depends on who collects the rent.
 export function statementStatus(mode: LandlordMode, status: StatementStatus): { label: string; tone: Tone } {
   if (mode === "direct") {
-    return status === "settled" ? { label: "Part Nestora payée", tone: "success" } : { label: "Part Nestora à payer", tone: "warning" };
+    return status === "settled" ? { label: "Part AlmaDwell payée", tone: "success" } : { label: "Part AlmaDwell à payer", tone: "warning" };
   }
   if (status === "settled") return { label: "Versé au client", tone: "success" };
-  if (status === "collected") return { label: "Encaissé par Nestora", tone: "info" };
+  if (status === "collected") return { label: "Encaissé par AlmaDwell", tone: "info" };
   return { label: "Loyer attendu", tone: "warning" };
 }
 
 // Next step the team can record for a statement line (null = nothing left to do).
 export function nextStatementStep(mode: LandlordMode, status: StatementStatus): { to: StatementStatus; label: string } | null {
   if (status === "settled") return null;
-  if (mode === "direct") return { to: "settled", label: "Part Nestora reçue" };
+  if (mode === "direct") return { to: "settled", label: "Part AlmaDwell reçue" };
   return status === "due" ? { to: "collected", label: "Loyer encaissé" } : { to: "settled", label: "Versement effectué" };
 }
 
@@ -110,7 +110,7 @@ export function rate(value: number) {
   return `${moneyFormat.format(Number(value))} %`;
 }
 
-// The two Nestora percentages: "+10 % étudiant · −5 % client".
+// The two AlmaDwell percentages: "+10 % étudiant · −5 % client".
 export function ratesLabel(student: number, client: number | undefined) {
   return `+${rate(student)} étudiant · −${rate(Number(client ?? 0))} client`;
 }

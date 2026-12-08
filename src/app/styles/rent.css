@@ -1,0 +1,12 @@
+/* AlmaDwell backoffice · rent */
+/* Loyers mensuels · démarches des étudiants (Mon loyer) */
+.rent-bo-tag { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; color: #9c5a0c; }
+.rent-bo-student { display: grid; gap: 10px; }
+.rent-bo-item { display: grid; gap: 4px; padding: 12px; border: 1px solid #e4e6df; border-radius: 12px; background: #fffdf9; }
+.rent-bo-item small { color: #526b80; font-size: 12px; line-height: 1.45; }
+.rent-bo-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rent-bo-item-head strong { font-size: 13px; }
+.rent-bo-quote { margin: 2px 0; font-size: 13px; line-height: 1.5; color: #102e4b; }
+.rent-bo-warn { color: #9c5a0c !important; }
+.rent-bo-link { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; color: #00618c; text-decoration: underline; width: fit-content; }
+.rent-bo-actions { display: grid; gap: 8px; margin-top: 6px; }

@@ -18,7 +18,7 @@ export default async function ClientHousesPage() {
       <div className="page-heading">
         <div>
           <h2>Mes maisons</h2>
-          <p>Les maisons que Nestora loue pour toi. Ouvre une maison pour voir sa fiche complète, changer son état ou demander une modification.</p>
+          <p>Les maisons qu’AlmaDwell loue pour toi. Ouvre une maison pour voir sa fiche complète, changer son état ou demander une modification.</p>
         </div>
       </div>
 

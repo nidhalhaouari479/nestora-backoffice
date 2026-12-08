@@ -14,12 +14,12 @@ import { CancelScheduleDialog, DisputeDialog, RecordSettlementDialog, ScheduleDi
 
 export const metadata: Metadata = { title: "Commissions & reversements" };
 
-const MODE_FILTER = [["all", "Tous les mandats"], ["delegated", "Mandat Nestora"], ["direct", "Propriétaire direct"]] as const;
+const MODE_FILTER = [["all", "Tous les mandats"], ["delegated", "Mandat AlmaDwell"], ["direct", "Propriétaire direct"]] as const;
 const STATUS_FILTER = [["all", "Tous les statuts"], ["due", "À régler"], ["disputed", "Contesté"], ["overdue", "En retard"], ["scheduled", "Programmé"], ["paid", "Réglé"], ["waiting", "En attente du loyer"]] as const;
 
 const pct = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
-// Répartition par contrat et par mois : part Nestora, part propriétaire et règlements effectivement enregistrés.
+// Répartition par contrat et par mois : part AlmaDwell, part propriétaire et règlements effectivement enregistrés.
 export default async function SettlementsPage({ searchParams }: PageProps<"/settlements">) {
   const staff = await requireStaff("settlements");
   const query = await searchParams;
@@ -47,8 +47,8 @@ export default async function SettlementsPage({ searchParams }: PageProps<"/sett
   const direct = inMonth.filter((line) => line.mode === "direct");
   const kpis = [
     { tone: "green", icon: Wallet, label: "Commissions reçues", value: tnd(sum(delegated, (line) => (line.fullyPaid ? line.share : 0)) + sum(direct, (line) => line.settled)), hint: "Retenues sur loyer et virements reçus" },
-    { tone: "blue", icon: CreditCard, label: "Part Nestora calculée", value: tnd(sum(inMonth, (line) => (line.fullyPaid ? line.share : 0))), hint: "Selon les contrats clients" },
-    { tone: "yellow", icon: Home, label: "Reste à verser aux propriétaires", value: tnd(sum(delegated, (line) => line.balance)), hint: "Mandats Nestora uniquement" },
+    { tone: "blue", icon: CreditCard, label: "Part AlmaDwell calculée", value: tnd(sum(inMonth, (line) => (line.fullyPaid ? line.share : 0))), hint: "Selon les contrats clients" },
+    { tone: "yellow", icon: Home, label: "Reste à verser aux propriétaires", value: tnd(sum(delegated, (line) => line.balance)), hint: "Mandats AlmaDwell uniquement" },
     { tone: "green", icon: Clock, label: "Commissions à recevoir", value: tnd(sum(direct, (line) => line.balance)), hint: "Loyers encaissés directement" },
   ];
 
@@ -57,7 +57,7 @@ export default async function SettlementsPage({ searchParams }: PageProps<"/sett
       <div className="page-heading">
         <div>
           <h2>Commissions & reversements</h2>
-          <p>Répartition par contrat et par mois : part Nestora, part propriétaire et règlements effectivement enregistrés.</p>
+          <p>Répartition par contrat et par mois : part AlmaDwell, part propriétaire et règlements effectivement enregistrés.</p>
         </div>
       </div>
       <Flash saved={query.saved} />
@@ -101,16 +101,16 @@ export default async function SettlementsPage({ searchParams }: PageProps<"/sett
           ) : (
             <div className="table-scroll">
               <table className="data-table fin-table">
-                <thead><tr><th>Étudiant / contrat</th><th>Propriétaire</th><th>Gestion</th><th>Montant suivi</th><th>Part Nestora</th><th>Solde à régler</th><th>Statut</th></tr></thead>
+                <thead><tr><th>Étudiant / contrat</th><th>Propriétaire</th><th>Gestion</th><th>Montant suivi</th><th>Part AlmaDwell</th><th>Solde à régler</th><th>Statut</th></tr></thead>
                 <tbody>
                   {visible.map((line) => (
                     <tr key={line.id} aria-current={selected?.id === line.id ? "true" : undefined}>
                       <td><Link href={link(line)} scroll={false} className="row-link"><strong>{line.student}</strong></Link><small className="mono">{line.leaseRef}</small></td>
                       <td><strong>{line.landlord}</strong><small>{line.unit}</small></td>
-                      <td><span className={`fin-mode ${line.mode}`}>{line.mode === "delegated" ? "Mandat Nestora" : "Propriétaire direct"}</span></td>
-                      <td className="nowrap"><strong>{tnd(line.received)}</strong><small>{line.mode === "delegated" ? "encaissé Nestora" : "déclaré propriétaire"}</small></td>
+                      <td><span className={`fin-mode ${line.mode}`}>{line.mode === "delegated" ? "Mandat AlmaDwell" : "Propriétaire direct"}</span></td>
+                      <td className="nowrap"><strong>{tnd(line.received)}</strong><small>{line.mode === "delegated" ? "encaissé AlmaDwell" : "déclaré propriétaire"}</small></td>
                       <td className="nowrap"><strong>{line.fullyPaid ? tnd(line.share) : "—"}</strong></td>
-                      <td className="nowrap"><strong>{line.fullyPaid ? tnd(line.balance) : "—"}</strong><small>{line.mode === "delegated" ? "propriétaire" : "Nestora"}</small></td>
+                      <td className="nowrap"><strong>{line.fullyPaid ? tnd(line.balance) : "—"}</strong><small>{line.mode === "delegated" ? "propriétaire" : "AlmaDwell"}</small></td>
                       <td><Pill status={SPLIT_STATUS[line.splitStatus]} /></td>
                     </tr>
                   ))}
@@ -148,10 +148,10 @@ function SplitDetail({ line, canManage, today, returnTo, notes }: { line: MonthL
       </header>
       <div className="fin-person">
         <div><strong>{line.student}</strong><small>{line.unit} · {monthName(line.month)}</small></div>
-        <span className={`fin-mode ${line.mode}`}>{nestora ? "Mandat Nestora" : "Propriétaire direct"}</span>
+        <span className={`fin-mode ${line.mode}`}>{nestora ? "Mandat AlmaDwell" : "Propriétaire direct"}</span>
       </div>
       <dl className="fin-tiles two">
-        <div><dt>{nestora ? "Loyer reçu par Nestora" : "Loyer déclaré par propriétaire"}</dt><dd>{tnd(line.received)}</dd></div>
+        <div><dt>{nestora ? "Loyer reçu par AlmaDwell" : "Loyer déclaré par propriétaire"}</dt><dd>{tnd(line.received)}</dd></div>
         <div><dt>Loyer contractuel étudiant</dt><dd>{tnd(line.rent)}</dd></div>
       </dl>
 
@@ -159,8 +159,8 @@ function SplitDetail({ line, canManage, today, returnTo, notes }: { line: MonthL
         <h4>Répartition selon le mandat</h4>
         <dl>
           <div><dt>Conditions commerciales</dt><dd>{terms}</dd></div>
-          <div><dt>Part Nestora</dt><dd>{ready ? tnd(line.share) : "En attente"}</dd></div>
-          {nestora ? <div><dt>Loyer net du propriétaire</dt><dd>{ready ? tnd(line.ownerNet) : "En attente"}</dd></div> : <div><dt>Montant détenu par Nestora</dt><dd>0 TND</dd></div>}
+          <div><dt>Part AlmaDwell</dt><dd>{ready ? tnd(line.share) : "En attente"}</dd></div>
+          {nestora ? <div><dt>Loyer net du propriétaire</dt><dd>{ready ? tnd(line.ownerNet) : "En attente"}</dd></div> : <div><dt>Montant détenu par AlmaDwell</dt><dd>0 TND</dd></div>}
           <div><dt>{nestora ? "Déjà versé au propriétaire" : "Commissions déjà reçues"}</dt><dd>{tnd(line.settled)}</dd></div>
           <div className="total"><dt>{nestora ? "À verser au propriétaire" : "Commission à percevoir"}</dt><dd>{ready ? tnd(line.balance) : "—"}</dd></div>
         </dl>
@@ -214,9 +214,9 @@ function SplitDetail({ line, canManage, today, returnTo, notes }: { line: MonthL
         </div>
       )}
       <p className="fin-help">
-        {nestora ? "Le paiement du propriétaire exige une date, un montant, un mode de transfert et une référence." : "La commission n’est marquée reçue que si le versement à Nestora est indépendamment vérifié."} Les montants reposent sur les conditions du mandat client.
+        {nestora ? "Le paiement du propriétaire exige une date, un montant, un mode de transfert et une référence." : "La commission n’est marquée reçue que si le versement à AlmaDwell est indépendamment vérifié."} Les montants reposent sur les conditions du mandat client.
       </p>
-      <p className="fin-flow">{nestora ? `Nestora → ${line.landlord}` : `${line.landlord} → Nestora`}{line.dispute ? ` · Litige : ${line.dispute}` : ""}</p>
+      <p className="fin-flow">{nestora ? `AlmaDwell → ${line.landlord}` : `${line.landlord} → AlmaDwell`}{line.dispute ? ` · Litige : ${line.dispute}` : ""}</p>
       {canManage && (
         <div className="fin-extra">
           {line.balance > 0 && <SettlementDueForm base={base} value={line.settlementDue} />}

@@ -79,8 +79,8 @@ export default async function LandlordFinancesPage({ params, searchParams }: Pag
       </section>
       <p className="form-hint">
         Une ligne par contrat étudiant en vigueur et par mois. {mode === "direct"
-          ? "Le client encaisse le loyer étudiant et doit la part Nestora (loyer étudiant − loyer saisi). Les déclarations de loyer se saisissent dans Loyers mensuels, la commission reçue dans Commissions & reversements."
-          : `Nestora encaisse le loyer étudiant (Loyers mensuels), garde sa part et verse le loyer saisi${landlord.rib ? ` sur le RIB ${landlord.rib}${landlord.bank_name ? ` (${landlord.bank_name})` : ""}` : ""} (Commissions & reversements).`}
+          ? "Le client encaisse le loyer étudiant et doit la part AlmaDwell (loyer étudiant − loyer saisi). Les déclarations de loyer se saisissent dans Loyers mensuels, la commission reçue dans Commissions & reversements."
+          : `AlmaDwell encaisse le loyer étudiant (Loyers mensuels), garde sa part et verse le loyer saisi${landlord.rib ? ` sur le RIB ${landlord.rib}${landlord.bank_name ? ` (${landlord.bank_name})` : ""}` : ""} (Commissions & reversements).`}
       </p>
 
       <TablePanel title="Relevés mensuels" hint="Montants figés au moment de la génération." count={shown.length} empty="Aucune ligne. Génère le mois en cours une fois les contrats étudiants « En vigueur ».">

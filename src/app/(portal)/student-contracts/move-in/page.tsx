@@ -12,7 +12,7 @@ import { casesWithVerifiedPayment, loadMoveIns } from "@/lib/move-in";
 import { STAGE_LABEL, emptyMoveIn, moveInChecks, moveInStage, type MoveInStage } from "@/lib/move-in-shared";
 import { Flash } from "@/components/admin/Flash";
 import { Select } from "@/components/admin/Select";
-import { AppointmentForm, OnSiteForm, PreparationForms, RescheduleDialog } from "./MoveInForms";
+import { AppointmentForm, OnSiteForm, PreparationForms, RescheduleDialog, StudentJourneyForms } from "./MoveInForms";
 
 export const metadata: Metadata = { title: "Contrat & emménagement" };
 
@@ -179,6 +179,8 @@ async function MoveInDetail({ item, paymentAuto, staffList, staffName, canManage
         </ol>
       </section>
 
+      <StudentJourneyPanel lease={lease} moveIn={moveIn} canManage={canManage} locked={locked} />
+
       <div className="two-cols">
         <section className="panel">
           <header className="panel-header">
@@ -253,5 +255,47 @@ async function MoveInDetail({ item, paymentAuto, staffList, staffName, canManage
         )}
       </section>
     </div>
+  );
+}
+
+// What the student sees in the app (6 steps) and the team actions that move it forward.
+function StudentJourneyPanel({ lease, moveIn, canManage, locked }: { lease: Item["lease"]; moveIn: Item["moveIn"]; canManage: boolean; locked: boolean }) {
+  const available = moveIn.contract_version !== undefined;
+  const version = moveIn.contract_version ?? 0;
+  const items: [string, string, "success" | "warning" | "info" | "neutral"][] = [
+    ["Contrat dans l’app", moveIn.contract_approved_at ? `Validé (v${version})` : moveIn.correction_message ? "Correction demandée"
+      : moveIn.contract_decision === "accepted" ? `Accord étudiant sur la v${moveIn.contract_decision_version} · à valider`
+        : moveIn.contract_decision === "changes" ? "Modifications demandées" : version > 0 ? `v${version} à relire par l’étudiant` : "Non partagé",
+    moveIn.contract_approved_at ? "success" : moveIn.contract_decision === "accepted" || moveIn.correction_message ? "warning" : "neutral"],
+    ["Date d’arrivée", moveIn.confirmed_at ? "Rendez-vous confirmé" : moveIn.arrival_decision === "accepted" ? "Acceptée par l’étudiant"
+      : moveIn.arrival_decision === "rejected" ? "Refusée par l’étudiant" : moveIn.arrival_proposed_at ? "Proposée · réponse attendue" : "Non proposée",
+    moveIn.confirmed_at ? "success" : moveIn.arrival_decision === "rejected" ? "warning" : moveIn.arrival_decision === "accepted" ? "info" : "neutral"],
+    ["Clés (déclaration étudiant)", moveIn.student_keys_received_at ? `Réception déclarée le ${eventStamp(moveIn.student_keys_received_at)}` : "Non déclarée",
+      moveIn.student_keys_received_at ? "success" : "neutral"],
+  ];
+  return (
+    <section className="panel">
+      <header className="panel-header">
+        <div><h3>Parcours étudiant (app)</h3><p>Ce que l’étudiant voit dans Mon logement › Emménagement. Le solde se vérifie dans « Paiements de réservation ».</p></div>
+        {lease.rental_case_id ? null : <span className="pill pill-warning">Contrat non lié à un dossier</span>}
+      </header>
+      {!available ? <p className="panel-empty">Parcours étudiant indisponible : applique la migration 202612080030_move_in_journey.sql.</p> : (
+        <div className="panel-pad">
+          <dl className="aside-list">
+            {items.map(([label, value, tone]) => <div key={label}><dt>{label}</dt><dd><span className={`pill pill-${tone}`}>{value}</span></dd></div>)}
+          </dl>
+          {canManage && (
+            <StudentJourneyForms key={`j-${lease.id}-${version}-${moveIn.arrival_proposed_at ?? ""}-${moveIn.correction_at ?? ""}`} leaseId={lease.id} locked={locked}
+              values={{
+                draftCount: moveIn.draft_documents.length, contractVersion: version, decision: moveIn.contract_decision ?? null,
+                decisionVersion: moveIn.contract_decision_version ?? null, changeRequest: moveIn.contract_change_request ?? null,
+                approved: Boolean(moveIn.contract_approved_at), correction: moveIn.correction_message ?? null,
+                appointmentDate: moveIn.appointment_date ?? "", proposed: Boolean(moveIn.arrival_proposed_at), arrivalDecision: moveIn.arrival_decision ?? null,
+                arrivalAlternative: moveIn.arrival_alternative ?? null, arrivalNote: moveIn.arrival_note ?? null, confirmed: Boolean(moveIn.confirmed_at),
+              }} />
+          )}
+        </div>
+      )}
+    </section>
   );
 }

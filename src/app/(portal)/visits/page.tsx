@@ -7,9 +7,10 @@ import { VISIT_FILTERS, formatSlot, formatVisitDay, isPendingVisit, listVisits }
 import { Flash } from "@/components/admin/Flash";
 import { VisitChooser } from "@/components/visits/VisitChooser";
 import { CancelVisitButton } from "@/components/visits/CancelVisitButton";
+import { ProposeAlternativesButton } from "@/components/visits/ProposeAlternativesButton";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { slotFreeness, visitWindow } from "@/lib/client-portal";
-import { cancelVisitAction, chooseVisitSlotAction, completeVisitOutcomeAction } from "./actions";
+import { cancelVisitAction, chooseVisitSlotAction, completeVisitOutcomeAction, proposeVisitAlternativesAction } from "./actions";
 import { VisitOutcomeButton } from "@/components/visits/VisitOutcomeButton";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,8 +31,14 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
     : { data: [] };
   const outcomes = new Map(((outcomeRows ?? []) as unknown as VisitOutcome[]).map((row) => [row.id, row]));
   const range = visitWindow();
+  // Two slots proposed to the student / cancellation reason (migration 202612080021; empty before it is applied).
+  const extraIds = visits.filter((visit) => visit.status === "slot_confirmation" || visit.status === "cancelled").map((visit) => visit.id);
+  const { data: extraRows } = extraIds.length
+    ? await supabase.from("visit_requests").select("id, alternative_slots, cancel_reason").in("id", extraIds)
+    : { data: [] };
+  const extras = new Map(((extraRows ?? []) as VisitExtra[]).map((row) => [row.id, row]));
 
-  // Is each proposal still free in the Nestora calendar AND the client's calendar?
+  // Is each proposal still free in the AlmaDwell calendar AND the client's calendar?
   const pendingVisits = visits.filter((visit) => isPendingVisit(visit.status));
   const { data: owners } = pendingVisits.length
     ? await getSupabaseAdmin().from("listings").select("id, landlord_id").in("id", [...new Set(pendingVisits.map((visit) => visit.listing_id))])
@@ -48,7 +55,7 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
         <div>
           <p className="eyebrow">Étudiants</p>
           <h2>Visites</h2>
-          <p>L’étudiant propose jusqu’à 3 créneaux. Accepte l’un d’eux ou choisis un autre créneau libre : la visite passe en vert dans les calendriers de Nestora et du client.</p>
+          <p>L’étudiant propose jusqu’à 3 créneaux. Accepte l’un d’eux ou choisis un autre créneau libre : la visite passe en vert dans les calendriers d’AlmaDwell et du client. Tu peux aussi proposer deux créneaux à l’étudiant, qui choisit dans l’application, ou annuler avec un motif qu’il verra.</p>
         </div>
       </div>
 
@@ -104,6 +111,12 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                         <span className={`pill pill-${status?.tone ?? "neutral"}`}>{status?.label ?? visit.status}</span>
                         <small className="nowrap">Demandée le {formatDate(visit.created_at, true)}</small>
                         {visit.status === "completed" && <OutcomeLine outcome={outcomes.get(visit.id)} />}
+                        {visit.status === "slot_confirmation" && extras.get(visit.id)?.alternative_slots?.length ? (
+                          <small className="visit-alt-note">
+                            Proposé à l’étudiant : {extras.get(visit.id)!.alternative_slots!.map((slot) => `${formatVisitDay(slot.date)} ${slot.start}`).join(" · ")}
+                          </small>
+                        ) : null}
+                        {visit.status === "cancelled" && extras.get(visit.id)?.cancel_reason && <small className="outcome-note-text">Motif : « {extras.get(visit.id)!.cancel_reason} »</small>}
                       </td>
                       <td className="table-actions">
                         <div className="action-stack">
@@ -111,8 +124,12 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                             <VisitOutcomeButton visitId={visit.id} reference={visit.reference} studentName={visit.student_name ?? "Étudiant"} listingTitle={visit.listing_title}
                               update={visit.status === "completed"} action={completeVisitOutcomeAction} />
                           )}
+                          {pending && (
+                            <ProposeAlternativesButton visitId={visit.id} reference={visit.reference} studentName={visit.student_name ?? "Étudiant"}
+                              minDate={range.today} maxDate={range.max} action={proposeVisitAlternativesAction} />
+                          )}
                           {(pending || visit.status === "confirmed") && (
-                            <CancelVisitButton visitId={visit.id} filter={filter} reference={visit.reference} confirmed={visit.status === "confirmed"} action={cancelVisitAction} />
+                            <CancelVisitButton visitId={visit.id} reference={visit.reference} confirmed={visit.status === "confirmed"} action={cancelVisitAction} />
                           )}
                         </div>
                       </td>
@@ -127,6 +144,8 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
     </div>
   );
 }
+
+type VisitExtra = { id: string; alternative_slots: { date: string; start: string; end: string }[] | null; cancel_reason: string | null };
 
 type VisitOutcome = { id: string; outcome: "declined" | "thinking" | "booked" | null; outcome_note: string | null; outcome_amount_tnd: number | null; rental_cases: { reference: string } | null };
 

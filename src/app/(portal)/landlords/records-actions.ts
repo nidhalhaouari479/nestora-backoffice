@@ -56,7 +56,7 @@ function done(landlordId: string, page: "contracts" | "finances", saved: string,
 }
 
 // ---------------------------------------------------------------------------
-// Contrat client ↔ Nestora
+// Contrat client ↔ AlmaDwell
 // ---------------------------------------------------------------------------
 export async function createLandlordContractAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const staff = await requirePermission("landlords.manage", "landlords");
@@ -69,7 +69,7 @@ export async function createLandlordContractAction(_state: ActionState, formData
     status: contractStatus(text(formData, "status")),
     signed_on: text(formData, "signed_on") || null,
     notes: text(formData, "notes"),
-    // The single Nestora percentage (Réglages), kept as signed.
+    // The single AlmaDwell percentage (Réglages), kept as signed.
     commission_rate: await getListingMarkupPct(),
   };
   const fieldErrors: Record<string, string> = {};
@@ -168,7 +168,7 @@ export async function createLeaseContractAction(_state: ActionState, formData: F
     student_id: studentId,
     student_name: studentName,
     student_phone: studentPhone,
-    // Rent entered = owner's share; the student pays it + the Nestora percentage (Réglages).
+    // Rent entered = owner's share; the student pays it + the AlmaDwell percentage (Réglages).
     owner_rent_tnd: Number(text(formData, "owner_rent_tnd")),
     monthly_rent_tnd: 0,
     deposit_tnd: Number(text(formData, "deposit_tnd") || 0),

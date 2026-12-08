@@ -65,7 +65,7 @@ export async function clientConfirmVisitAction(formData: FormData): Promise<Cale
 
 export type ClientHouseResult = { ok: true; message: string } | { ok: false; error: string };
 
-const MIGRATION_MISSING = "Fonction pas encore disponible : la migration 202612070001 doit être appliquée par l’équipe Nestora.";
+const MIGRATION_MISSING = "Fonction pas encore disponible : la migration 202612070001 doit être appliquée par l’équipe AlmaDwell.";
 
 // The house must belong to the signed-in client.
 async function ownHouse(landlordId: string, listingId: string) {
@@ -81,7 +81,7 @@ export async function clientSetHouseStatusAction(listingId: string, next: string
   if (!isClientHouseState(next)) return { ok: false, error: "État inconnu." };
   const house = await ownHouse(account.id, listingId);
   if (!house) return { ok: false, error: "Cette maison n’est pas liée à ton compte." };
-  if (!isClientHouseState(house.status)) return { ok: false, error: "Cette maison n’est pas encore en ligne : contacte ton conseiller Nestora pour changer son état." };
+  if (!isClientHouseState(house.status)) return { ok: false, error: "Cette maison n’est pas encore en ligne : contacte ton conseiller AlmaDwell pour changer son état." };
   if (house.status === next) return { ok: true, message: "État déjà à jour." };
 
   const admin = getSupabaseAdmin();
@@ -98,7 +98,7 @@ export async function clientSetHouseStatusAction(listingId: string, next: string
   return { ok: true, message: next === "published" ? "Ta maison est de nouveau proposée aux étudiants." : `Maison marquée « ${label} » : elle n’est plus proposée aux étudiants.` };
 }
 
-// "Demander une modification": free message sent to the Nestora team.
+// "Demander une modification": free message sent to the AlmaDwell team.
 export async function clientRequestChangeAction(listingId: string, message: string): Promise<ClientHouseResult> {
   const account = await requireLandlord();
   const text = message.trim();
@@ -115,5 +115,5 @@ export async function clientRequestChangeAction(listingId: string, message: stri
   await audit("client_change_requested", account.userId, "client", { listing_id: house.id });
   revalidatePath(`/client/maisons/${house.id}`);
   revalidatePath("/client-requests");
-  return { ok: true, message: "Demande envoyée à l’équipe Nestora. Ton conseiller te recontacte rapidement." };
+  return { ok: true, message: "Demande envoyée à l’équipe AlmaDwell. Ton conseiller te recontacte rapidement." };
 }

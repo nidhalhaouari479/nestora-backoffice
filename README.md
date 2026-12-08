@@ -1,4 +1,4 @@
-# Nestora · Backoffice (portail de management)
+# AlmaDwell · Backoffice (portail de management)
 
 Application Next.js 16 pour l’équipe : AP1A_01 → AP1A_05 et AP1A_18.
 Elle partage la base Supabase du storefront (migrations dans `../nestora/supabase`).
@@ -37,17 +37,17 @@ En développement, si `SMTP_HOST` est vide, le code 2FA est affiché dans la con
 
 ```sql
 update auth.users set raw_app_meta_data = raw_app_meta_data || '{"account_type":"staff"}'
-where email = 'admin@nestora.tn';
+where email = 'admin@almadwell.tn';
 
 -- Le trigger d'inscription étudiant a pu créer un profil : on le retire.
-delete from public.student_profiles where email = 'admin@nestora.tn';
+delete from public.student_profiles where email = 'admin@almadwell.tn';
 
 insert into public.staff_members (user_id, full_name, email, role)
-select id, 'Prénom Nom', email, 'super_admin' from auth.users where email = 'admin@nestora.tn';
+select id, 'Prénom Nom', email, 'super_admin' from auth.users where email = 'admin@almadwell.tn';
 
 -- Optionnel (données de démo) : assigner les tâches et le planning à cet administrateur.
-update public.ops_tasks set assignee_id = (select id from auth.users where email = 'admin@nestora.tn') where assignee_id is null;
-update public.ops_schedule_events set assignee_id = (select id from auth.users where email = 'admin@nestora.tn') where assignee_id is null;
+update public.ops_tasks set assignee_id = (select id from auth.users where email = 'admin@almadwell.tn') where assignee_id is null;
+update public.ops_schedule_events set assignee_id = (select id from auth.users where email = 'admin@almadwell.tn') where assignee_id is null;
 ```
 
 Rôles disponibles : `super_admin`, `operations_manager`, `operations_agent`, `finance`, `field_agent`, `content_editor`

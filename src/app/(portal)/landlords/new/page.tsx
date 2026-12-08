@@ -13,7 +13,7 @@ export default async function NewLandlordPage() {
         <div>
           <p className="eyebrow">Clients</p>
           <h2>Nouveau client</h2>
-          <p>Choisis d’abord le type de client avec l’interrupteur : client responsable ou mandat complet Nestora. Le propriétaire pourra ensuite être associé à une ou plusieurs maisons.</p>
+          <p>Choisis d’abord le type de client avec l’interrupteur : client responsable ou mandat complet AlmaDwell. Le propriétaire pourra ensuite être associé à une ou plusieurs maisons.</p>
         </div>
       </div>
       <LandlordForm markupPct={await getListingMarkupPct()} clientPct={await getClientCommissionPct()} />

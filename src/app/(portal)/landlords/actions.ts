@@ -46,7 +46,7 @@ export async function saveLandlordAction(_state: ActionState, formData: FormData
   if (values.tax_id && !/^[A-Z0-9/.-]{4,30}$/.test(values.tax_id)) fieldErrors.tax_id = "Matricule fiscal invalide (lettres, chiffres et /, 30 caractères maximum).";
   if (values.rib && (!/^[\d ]+$/.test(values.rib) || values.rib.replace(/\D/g, "").length !== 20)) fieldErrors.rib = "Le RIB tunisien compte 20 chiffres.";
   if (values.management_mode === "delegated") {
-    if (!values.rib) fieldErrors.rib = "Obligatoire en mandat complet : Nestora y verse les loyers.";
+    if (!values.rib) fieldErrors.rib = "Obligatoire en mandat complet : AlmaDwell y verse les loyers.";
     if (!values.bank_name) fieldErrors.bank_name = "Obligatoire en mandat complet.";
   }
   if (password && password.length < 8) fieldErrors.portal_password = "8 caractères minimum.";
@@ -80,7 +80,7 @@ async function syncPortalAccount(landlordId: string, email: string | null, passw
     if (!password || !email) return {};
     // Never take over an existing student or staff account that already uses this e-mail.
     const { data: existing } = await admin.rpc("auth_user_id_by_email", { p_email: email } as never);
-    if (typeof existing === "string") return { error: "Cet e-mail est déjà utilisé par un autre compte Nestora.", field: "email" };
+    if (typeof existing === "string") return { error: "Cet e-mail est déjà utilisé par un autre compte AlmaDwell.", field: "email" };
     const { data: created, error } = await admin.auth.admin.createUser({
       email, password, email_confirm: true,
       app_metadata: { account_type: "landlord" }, user_metadata: { full_name: fullName },
@@ -99,7 +99,7 @@ async function syncPortalAccount(landlordId: string, email: string | null, passw
   if (Object.keys(changes).length === 0) return {};
   const { error } = await admin.auth.admin.updateUserById(userId, changes);
   if (!error) return {};
-  if (error.code === "email_exists") return { error: "Cet e-mail est déjà utilisé par un autre compte Nestora.", field: "email" };
+  if (error.code === "email_exists") return { error: "Cet e-mail est déjà utilisé par un autre compte AlmaDwell.", field: "email" };
   return { error: error.code === "weak_password" ? "Mot de passe trop faible." : "Mise à jour du compte impossible.", field: changes.password ? "portal_password" : "email" };
 }
 

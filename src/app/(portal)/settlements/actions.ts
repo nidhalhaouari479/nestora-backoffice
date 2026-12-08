@@ -11,7 +11,7 @@ import { SETTLEMENT_METHODS, round2, tnd } from "@/lib/finance-shared";
 import { claimReference, logFinanceEvent, referenceOwner, releaseReferences } from "@/lib/finance";
 import { syncStatementStatus } from "@/lib/finance-rents";
 
-// « Commissions & reversements » : la part Nestora et la part propriétaire de chaque loyer du mois,
+// « Commissions & reversements » : la part AlmaDwell et la part propriétaire de chaque loyer du mois,
 // et les règlements réellement effectués (jamais déduits d'une simple programmation).
 
 function text(formData: FormData, key: string) {
@@ -33,7 +33,7 @@ function back(formData: FormData, id: string, saved: string): never {
 
 const MISSING = "Écriture introuvable ou tables finances absentes (migration 202611240002_finance_operations.sql).";
 
-// Balance of a line: what Nestora still owes the owner (mandat) or the commission still due (responsable).
+// Balance of a line: what AlmaDwell still owes the owner (mandat) or the commission still due (responsable).
 async function loadSplit(id: string) {
   const admin = getSupabaseAdmin();
   const [{ data: statement }, { data: payments }, { data: settlements }] = await Promise.all([
@@ -61,7 +61,7 @@ export async function schedulePayoutAction(_state: ActionState, formData: FormDa
   const staff = await requirePermission("landlord_finance.manage", "settlements");
   const split = await loadSplit(text(formData, "id"));
   if (!split) return fail(formData, MISSING);
-  if (!split.nestora) return fail(formData, "La programmation concerne uniquement les mandats Nestora.");
+  if (!split.nestora) return fail(formData, "La programmation concerne uniquement les mandats AlmaDwell.");
   const reason = blocked(split);
   if (reason) return fail(formData, reason);
   if (split.payout_scheduled_on) return fail(formData, "Déjà programmé.");

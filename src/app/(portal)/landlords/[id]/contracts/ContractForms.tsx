@@ -19,7 +19,7 @@ function StatusSelect({ value }: { value: string }) {
   );
 }
 
-// New contract between the client and Nestora. Its type is the client's current type.
+// New contract between the client and AlmaDwell. Its type is the client's current type.
 export function NewContractForm({ landlordId, mode, markupPct, clientPct, today }: { landlordId: string; mode: LandlordMode; markupPct: number; clientPct: number; today: string }) {
   const [state, action] = useActionState(createLandlordContractAction, undefined);
   const errors = state?.fieldErrors ?? {};
@@ -29,12 +29,12 @@ export function NewContractForm({ landlordId, mode, markupPct, clientPct, today 
   return (
     <form action={action} className="panel form-panel" noValidate>
       <input type="hidden" name="landlord_id" value={landlordId} />
-      <h3 className="form-section-title">Nouveau contrat avec Nestora · {info.label}</h3>
+      <h3 className="form-section-title">Nouveau contrat avec AlmaDwell · {info.label}</h3>
       <FormError state={state} />
       <p className="field-hint">{info.summary} Un contrat « En vigueur » remplace le précédent.</p>
       <div className="form-grid four">
         <div className="form-field computed-price">
-          <label htmlFor="contract_pct">Part Nestora (Réglages)</label>
+          <label htmlFor="contract_pct">Part AlmaDwell (Réglages)</label>
           <output id="contract_pct">+{markupPct} % · −{clientPct} %</output>
           <p className="field-hint">+ ajouté au prix payé par l’étudiant · − retenu sur le prix saisi du client.</p>
         </div>

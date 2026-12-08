@@ -61,7 +61,7 @@ export function RecordSettlementDialog({ base, nestora, today }: { base: Base; n
         return (
           <div className="form-grid">
             <Hidden base={base} />
-            <Summary label={nestora ? "Somme à verser au propriétaire" : "Commission à recevoir par Nestora"} base={base} />
+            <Summary label={nestora ? "Somme à verser au propriétaire" : "Commission à recevoir par AlmaDwell"} base={base} />
             <FieldBox label={nestora ? "Montant réellement versé (TND) *" : "Montant réellement encaissé (TND) *"} htmlFor="t-amount">
               <input id="t-amount" name="amount" type="number" min="0.01" step="0.01" max={base.balance} defaultValue={value("amount", String(base.balance))} />
             </FieldBox>
@@ -79,7 +79,7 @@ export function RecordSettlementDialog({ base, nestora, today }: { base: Base; n
             </FieldBox>
             <ConfirmCheck name="confirm" title={nestora
               ? "Le transfert au propriétaire est effectivement réalisé et sa preuve a été contrôlée."
-              : "L’encaissement de la commission par Nestora a été vérifié sur une source indépendante."} />
+              : "L’encaissement de la commission par AlmaDwell a été vérifié sur une source indépendante."} />
           </div>
         );
       }}

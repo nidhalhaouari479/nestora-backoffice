@@ -49,7 +49,7 @@ export default async function ClientContractPage({ params, searchParams }: PageP
   const fields: [string, string][] = [
     ["Client", landlord.full_name],
     ["Type de gestion", info.label],
-    ["Part Nestora", `${ratesLabel(contract.commission_rate, contract.client_commission_rate)} · Réglages au moment de la création`],
+    ["Part AlmaDwell", `${ratesLabel(contract.commission_rate, contract.client_commission_rate)} · Réglages au moment de la création`],
     ["Début / prise d’effet", dayLabel(contract.start_date)],
     ["Fin (optionnelle)", dayLabel(contract.end_date)],
     ["Signé le", dayLabel(contract.signed_on)],
@@ -62,7 +62,7 @@ export default async function ClientContractPage({ params, searchParams }: PageP
         <div>
           <p className="eyebrow">Contrats clients</p>
           <h2 className="heading-with-pill">Contrat client · {contract.reference} <Pill status={CONTRACT_STATUS[contract.status]} /></h2>
-          <p>{landlord.full_name} · {info.label} · Accord commercial Nestora</p>
+          <p>{landlord.full_name} · {info.label} · Accord commercial AlmaDwell</p>
         </div>
         {canManage && (
           <div className="page-actions">
@@ -96,8 +96,8 @@ export default async function ClientContractPage({ params, searchParams }: PageP
             <div className="panel-pad">
               <p className="notice notice-info">
                 {contract.management_mode === "delegated"
-                  ? "Mandat Nestora : le propriétaire confie l’encaissement du loyer à Nestora, qui conserve sa part et reverse la somme prévue au contrat. Ce taux est distinct du suivi des paiements dans Finances."
-                  : "Client responsable : le propriétaire encaisse directement le loyer et verse la commission contractuelle à Nestora. Les encaissements et commissions sont suivis dans Finances."}
+                  ? "Mandat AlmaDwell : le propriétaire confie l’encaissement du loyer à AlmaDwell, qui conserve sa part et reverse la somme prévue au contrat. Ce taux est distinct du suivi des paiements dans Finances."
+                  : "Client responsable : le propriétaire encaisse directement le loyer et verse la commission contractuelle à AlmaDwell. Les encaissements et commissions sont suivis dans Finances."}
               </p>
               {contract.end_reason && <p className="detail-note"><span>Motif de fin</span>{contract.end_reason}</p>}
               {contract.notes && <p className="detail-note"><span>Notes</span>{contract.notes}</p>}

@@ -33,6 +33,22 @@ export type MoveIn = {
   keys_count: number;
   keys_ack: boolean;
   completed_at: string | null;
+  // Student journey (migration 202612080030) — absent before it is applied.
+  contract_version?: number;
+  contract_shared_at?: string | null;
+  contract_decision?: "accepted" | "changes" | null;
+  contract_decision_version?: number | null;
+  contract_decision_at?: string | null;
+  contract_change_request?: string | null;
+  contract_approved_at?: string | null;
+  correction_message?: string | null;
+  correction_at?: string | null;
+  arrival_proposed_at?: string | null;
+  arrival_decision?: "accepted" | "rejected" | null;
+  arrival_decision_at?: string | null;
+  arrival_alternative?: string | null;
+  arrival_note?: string | null;
+  student_keys_received_at?: string | null;
 };
 
 export const DEFAULT_CONDITION = ["Murs, sols et plafonds", "Cuisine et installations", "Salle de bain / sanitaires", "Électricité et éclairage"];

@@ -7,6 +7,7 @@ import { CONDITION_VALUES, EQUIPMENT_VALUES, FLAGGED, type ConditionItem, type E
 import { ActionDialog } from "@/components/landlord/ClientContractDialogs";
 import { Select } from "@/components/admin/Select";
 import {
+  approveStudentContractAction, proposeArrivalAction, requestStudentCorrectionAction, shareContractVersionAction,
   rescheduleAppointmentAction, saveAppointmentAction, saveOnSiteAction, toggleContractReadyAction, uploadDraftContractAction,
 } from "./actions";
 
@@ -302,5 +303,72 @@ export function OnSiteForm({ leaseId, values, disabled, signedName, photoCount, 
         );
       }}
     </StepForm>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Parcours étudiant (app) : version du contrat, validation, correction, date proposée
+// ---------------------------------------------------------------------------
+export type JourneyValues = {
+  draftCount: number; contractVersion: number; decision: "accepted" | "changes" | null; decisionVersion: number | null;
+  changeRequest: string | null; approved: boolean; correction: string | null; appointmentDate: string; proposed: boolean;
+  arrivalDecision: "accepted" | "rejected" | null; arrivalAlternative: string | null; arrivalNote: string | null; confirmed: boolean;
+};
+
+export function StudentJourneyForms({ leaseId, values, locked }: { leaseId: string; values: JourneyValues; locked: boolean }) {
+  const pendingApproval = values.decision === "accepted" && values.decisionVersion === values.contractVersion && !values.approved;
+  return (
+    <div className="journey-forms">
+      <div className="step-subhead"><h4 className="step-subtitle">Contrat dans l’app</h4></div>
+      <div className="step-actions">
+        <StepForm action={shareContractVersionAction} leaseId={leaseId} className="step-form">
+          {(_state, pending) => (
+            <Submit variant="outline" disabled={locked || values.draftCount === 0 || (values.draftCount === values.contractVersion && !values.correction)} pending={pending}>
+              {values.contractVersion > 0 && values.draftCount > values.contractVersion ? `Mettre la version ${values.draftCount} à disposition` : "Mettre le contrat à disposition de l’étudiant"}
+            </Submit>
+          )}
+        </StepForm>
+        <StepForm action={approveStudentContractAction} leaseId={leaseId} className="step-form">
+          {(_state, pending) => <Submit disabled={locked || !pendingApproval} pending={pending}>Valider le contrat · ouvrir le solde</Submit>}
+        </StepForm>
+      </div>
+      {values.decision === "changes" && values.changeRequest && (
+        <p className="notice notice-warning">Modifications demandées par l’étudiant (v{values.decisionVersion}) : {values.changeRequest}</p>
+      )}
+      {!values.approved && (
+        <StepForm action={requestStudentCorrectionAction} leaseId={leaseId} className="step-form">
+          {(state, pending) => (
+            <div className={`form-field ${state?.fieldErrors?.message ? "has-error" : ""}`}>
+              <label htmlFor={`correction-${leaseId}`}>Demander une correction à l’étudiant</label>
+              <textarea id={`correction-${leaseId}`} name="message" rows={2} maxLength={1000} disabled={locked}
+                defaultValue={typeof state?.values?.message === "string" ? state.values.message : ""} placeholder="Ex. Pièce d’identité du garant à transmettre" />
+              <FieldError message={state?.fieldErrors?.message} />
+              <div className="step-actions"><Submit variant="outline" disabled={locked} pending={pending}>Envoyer la demande</Submit></div>
+            </div>
+          )}
+        </StepForm>
+      )}
+
+      <div className="step-subhead"><h4 className="step-subtitle">Date d’arrivée proposée</h4></div>
+      {values.proposed && values.arrivalDecision === "accepted" && <p className="notice notice-teal">L’étudiant a accepté la date proposée. Confirme le rendez-vous unique ci-dessous.</p>}
+      {values.proposed && values.arrivalDecision === "rejected" && (
+        <p className="notice notice-warning">L’étudiant a refusé la date{values.arrivalAlternative ? ` · date souhaitée : ${values.arrivalAlternative}` : ""}{values.arrivalNote ? ` · « ${values.arrivalNote} »` : ""}. Propose une nouvelle date.</p>
+      )}
+      {values.proposed && !values.arrivalDecision && !values.confirmed && <p className="field-hint">Date proposée · réponse de l’étudiant attendue dans l’app.</p>}
+      {!values.confirmed && (
+        <StepForm action={proposeArrivalAction} leaseId={leaseId} className="step-form step-row">
+          {(state, pending) => (
+            <>
+              <div className={`form-field ${state?.fieldErrors?.proposal_date ? "has-error" : ""}`}>
+                <label htmlFor={`proposal-${leaseId}`}>Date à proposer</label>
+                <input id={`proposal-${leaseId}`} name="proposal_date" type="date" defaultValue={values.arrivalAlternative ?? values.appointmentDate} disabled={locked} />
+                <FieldError message={state?.fieldErrors?.proposal_date} />
+              </div>
+              <Submit variant="outline" disabled={locked} pending={pending}>{values.proposed ? "Proposer une nouvelle date" : "Proposer la date à l’étudiant"}</Submit>
+            </>
+          )}
+        </StepForm>
+      )}
+    </div>
   );
 }

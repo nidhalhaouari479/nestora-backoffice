@@ -23,7 +23,7 @@ export function HouseStateControl({ id, status }: { id: string; status: string }
         title: `Passer la maison en « ${state.label} » ?`,
         message: next === "published"
           ? "Elle sera de nouveau proposée aux étudiants, qui pourront demander des visites."
-          : "Elle ne sera plus proposée aux étudiants. L’équipe Nestora est prévenue.",
+          : "Elle ne sera plus proposée aux étudiants. L’équipe AlmaDwell est prévenue.",
         confirmLabel: state.label,
         tone: next === "published" ? "default" : "danger",
       });
@@ -56,12 +56,12 @@ export function HouseStateControl({ id, status }: { id: string; status: string }
           );
         })}
       </div>
-      {!editable && <p className="field-hint">Cette maison n’est pas encore en ligne : son état est géré par ton conseiller Nestora.</p>}
+      {!editable && <p className="field-hint">Cette maison n’est pas encore en ligne : son état est géré par ton conseiller AlmaDwell.</p>}
     </div>
   );
 }
 
-// "Demander une modification": popup with a free message sent to the Nestora team.
+// "Demander une modification": popup with a free message sent to the AlmaDwell team.
 export function ChangeRequestButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -100,7 +100,7 @@ export function ChangeRequestButton({ id, title }: { id: string; title: string }
             <label htmlFor="change-message">Que faut-il modifier ?</label>
             <textarea id="change-message" rows={6} maxLength={2000} autoFocus value={message} onChange={(event) => setMessage(event.target.value)}
               placeholder="Ex. : le prix passe à 650 DT à partir de janvier ; ajouter la machine à laver ; nouvelles photos de la chambre…" />
-            <p className="field-hint">Ton message est envoyé à l’équipe Nestora, qui met l’annonce à jour. {message.trim().length}/2000</p>
+            <p className="field-hint">Ton message est envoyé à l’équipe AlmaDwell, qui met l’annonce à jour. {message.trim().length}/2000</p>
           </div>
         </QuickModal>
       )}

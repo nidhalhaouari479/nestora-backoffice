@@ -84,3 +84,63 @@ export async function signDocuments(paths: string[]) {
 export function isImage(path: string) {
   return /\.(jpe?g|png|webp)$/i.test(path);
 }
+
+// ---------------------------------------------------------------------------
+// Profil V4 (migration 202612080050): name changes reviewed by the team, account block of a student.
+// ---------------------------------------------------------------------------
+export type NameChangeStatus = "pending" | "approved" | "rejected";
+
+export type NameChangeRequest = {
+  id: string;
+  status: NameChangeStatus;
+  first_name: string;
+  last_name: string;
+  current_first_name: string | null;
+  current_last_name: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewer_name: string | null;
+  review_note: string | null;
+  student: { user_id: string; profile_id: string | null; email: string | null };
+  identity: { status: VerificationStatus; document_type: VerificationRequest["document_type"]; document_number: string | null } | null;
+};
+
+export const NAME_CHANGE_STATUS: Record<NameChangeStatus, { label: string; tone: Tone }> = {
+  pending: { label: "À vérifier", tone: "warning" },
+  approved: { label: "Appliquée", tone: "success" },
+  rejected: { label: "Refusée", tone: "danger" },
+};
+
+// null = migration not applied yet (the section is hidden).
+export async function listNameChanges(status: string) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("staff_name_change_requests", { p_status: status } as never);
+  if (error) {
+    if (error.code !== "PGRST202") console.warn(`[name-changes] ${error.code} ${error.message}`);
+    return null;
+  }
+  return data as NameChangeRequest[];
+}
+
+type AccountStep = { id: string; status: VerificationStatus; document_type: VerificationRequest["document_type"]; document_number: string | null; submitted_at: string; review_note: string | null; reviewed_at: string | null } | null;
+
+export type StudentAccount = {
+  identity: AccountStep;
+  faculty: AccountStep;
+  photo: AccountStep;
+  name_change: { id: string; first_name: string; last_name: string; created_at: string } | null;
+  phone_change: { number: string; requested_at: string } | null;
+  preferences: { housing_updates: boolean; news: boolean; updated_at: string | null };
+  can_manage: boolean;
+};
+
+export async function getStudentAccount(userId: string | null) {
+  if (!userId) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("staff_student_account", { p_user: userId } as never);
+  if (error) {
+    if (error.code !== "PGRST202") console.warn(`[student-account] ${error.code} ${error.message}`);
+    return null;
+  }
+  return data as StudentAccount;
+}

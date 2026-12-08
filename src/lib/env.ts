@@ -23,7 +23,7 @@ export function serverEnv() {
       user: process.env.SMTP_USER ?? "",
       pass: process.env.SMTP_PASS ?? "",
       senderEmail: process.env.SMTP_SENDER_EMAIL ?? "",
-      senderName: process.env.SMTP_SENDER_NAME ?? "Nestora Ops",
+      senderName: process.env.SMTP_SENDER_NAME ?? "AlmaDwell Ops",
     },
   };
 }

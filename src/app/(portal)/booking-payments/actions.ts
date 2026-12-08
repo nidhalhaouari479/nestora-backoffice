@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
+import { audit } from "@/lib/auth/audit";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { todayInTunis } from "@/lib/calendar";
 import { formValues, type ActionState } from "@/lib/forms";
@@ -102,9 +104,9 @@ export async function verifyPaymentAction(_state: ActionState, formData: FormDat
   if (formData.get("confirm") !== "1") return fail(formData, "Confirmez la vérification dans une source indépendante avant de continuer.");
   if (source === "declaration") return fail(formData, "La simple déclaration du propriétaire ne permet pas de confirmer le paiement. Consultez une preuve bancaire indépendante.");
   if (payment.recipient === "landlord" && source !== "landlord" && source !== "cash") {
-    return fail(formData, "Ce paiement est destiné au propriétaire : vérifiez le mouvement sur son relevé bancaire. Ne l'enregistrez pas comme reçu par Nestora.");
+    return fail(formData, "Ce paiement est destiné au propriétaire : vérifiez le mouvement sur son relevé bancaire. Ne l'enregistrez pas comme reçu par AlmaDwell.");
   }
-  if (payment.recipient === "nestora" && source === "landlord") return fail(formData, "Ce paiement est attendu par Nestora : contrôlez son relevé ou son prestataire.");
+  if (payment.recipient === "nestora" && source === "landlord") return fail(formData, "Ce paiement est attendu par AlmaDwell : contrôlez son relevé ou son prestataire.");
   if (date > today) return fail(formData, "Date future interdite.");
   if ((source === "cash") !== (method === "Espèces enregistrées")) return fail(formData, "Vérifiez la méthode et la source de caisse.");
 
@@ -161,4 +163,28 @@ export async function reportAnomalyAction(_state: ActionState, formData: FormDat
   if (error) return fail(formData, `Enregistrement impossible : ${error.message}`);
   await logFinanceEvent("booking_payment", payment.id, kind === "failed" ? "Paiement échoué" : "Anomalie signalée", note, staff);
   back(formData, payment.id, "anomaly");
+}
+
+// « Valider la réservation transmise » : paiement de réservation rapproché → dossier « Contrat en préparation »
+// (staff_validate_reservation, migration 202612080021). L'étudiant le voit dans Mes visites et Emménagement.
+export async function validateReservationAction(formData: FormData): Promise<void> {
+  const staff = await requirePermission("payments.approve", "booking-payments");
+  const paymentId = text(formData, "id");
+  const caseId = text(formData, "case_id");
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("staff_validate_reservation", { p_case: caseId } as never);
+  if (error) {
+    const message = error.code === "PGRST202" || error.code === "42883"
+      ? "Fonction indisponible : applique la migration 202612080021_visit_alternatives_reservation.sql."
+      : error.code === "42501" ? "Tu n’as pas le droit de valider cette réservation." : error.message;
+    const target = text(formData, "return_to");
+    const url = new URL(target.startsWith("/booking-payments") ? target : "/booking-payments", "http://local");
+    url.searchParams.set("id", paymentId);
+    url.searchParams.set("error", message);
+    redirect(`${url.pathname}${url.search}`);
+  }
+  await logFinanceEvent("booking_payment", paymentId, "Réservation validée", "Dossier passé en « Contrat en préparation »", staff);
+  await audit("reservation_validated", staff.userId, "booking-payments", { payment_id: paymentId, case_id: caseId });
+  revalidatePath("/student-contracts");
+  back(formData, paymentId, "reservation_validated");
 }

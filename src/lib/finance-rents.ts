@@ -1,10 +1,10 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import type { LandlordMode } from "@/lib/landlord-shared";
-import { round2, type RentStatus, type SplitStatus } from "@/lib/finance-shared";
+import { round2, type RentStatus, type SplitStatus, type StudentDelayStatus, type StudentSubmissionStatus } from "@/lib/finance-shared";
 import { studentNames } from "@/lib/finance";
 
 // One line per student lease and month (landlord_statements), with the rent payments recorded on it
-// (Loyers mensuels) and the transfers between Nestora and the owner (Commissions & reversements).
+// (Loyers mensuels) and the transfers between AlmaDwell and the owner (Commissions & reversements).
 
 export type RentPayment = {
   id: string; amount: number; paid_on: string; reference: string; source: string; kind: "verified" | "reported"; file_path: string | null;
@@ -139,4 +139,45 @@ export async function syncStatementStatus(statementId: string) {
     collected_at: status === "due" ? null : row.collected_at ?? (row.management_mode === "delegated" ? now : null),
     settled_at: status === "settled" ? row.settled_at ?? now : null,
   } as never).eq("id", statementId);
+}
+
+// ---------------------------------------------------------------------------
+// Démarches des étudiants (Mon loyer) : justificatifs, espèces prêtes, délais.
+// Tables de 202612080041_student_rent.sql ; `missing` = migration non appliquée (la page reste utilisable).
+// ---------------------------------------------------------------------------
+export type StudentSubmission = {
+  id: string; reference: string; statement_id: string; student_id: string; method: "bank" | "cash"; status: StudentSubmissionStatus;
+  payer_name: string | null; amount: number | null; paid_on: string | null; proof_path: string | null; proof_name: string | null;
+  submitted_at: string | null; correction_note: string | null; collector_declared_at: string | null; collector_declared_by_name: string | null;
+  collector_note: string | null; reviewed_by_name: string | null; reviewed_at: string | null; created_at: string;
+};
+
+export type StudentDelay = {
+  id: string; statement_id: string; kind: "request" | "report"; status: StudentDelayStatus; original_due_date: string; requested_date: string | null;
+  reason: string; decision_note: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string;
+};
+
+export type StudentRentActivity = { submissions: Map<string, StudentSubmission[]>; delays: Map<string, StudentDelay>; missing: boolean };
+
+export async function loadStudentRentActivity(): Promise<StudentRentActivity> {
+  const admin = getSupabaseAdmin();
+  const [submissions, delays] = await Promise.all([
+    admin.from("rent_submissions").select("id, reference, statement_id, student_id, method, status, payer_name, amount_tnd, paid_on, proof_path, proof_name, submitted_at, correction_note, collector_declared_at, collector_declared_by_name, collector_note, reviewed_by_name, reviewed_at, created_at")
+      .neq("status", "cancelled").order("created_at", { ascending: false }).limit(3000),
+    admin.from("rent_delay_requests").select("id, statement_id, kind, status, original_due_date, requested_date, reason, decision_note, decided_by_name, decided_at, created_at")
+      .order("created_at", { ascending: false }).limit(3000),
+  ]);
+  const byStatement = new Map<string, StudentSubmission[]>();
+  for (const row of ((submissions.data ?? []) as (Omit<StudentSubmission, "amount"> & { amount_tnd: number | null })[])) {
+    const item: StudentSubmission = { ...row, amount: row.amount_tnd === null ? null : Number(row.amount_tnd) };
+    byStatement.set(item.statement_id, [...(byStatement.get(item.statement_id) ?? []), item]);
+  }
+  const delayMap = new Map(((delays.data ?? []) as StudentDelay[]).map((row) => [row.statement_id, row]));
+  return { submissions: byStatement, delays: delayMap, missing: Boolean(submissions.error || delays.error) };
+}
+
+// Due date after an approved delay.
+export function effectiveDue(line: Pick<MonthLine, "id" | "due">, delays: Map<string, StudentDelay>) {
+  const delay = delays.get(line.id);
+  return delay?.status === "approved" && delay.requested_date ? delay.requested_date : line.due;
 }

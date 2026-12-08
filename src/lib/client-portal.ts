@@ -9,7 +9,7 @@ export { CLIENT_HOUSE_STATES, isClientHouseState, type ClientHouseState } from "
 export type ClientHouse = {
   id: string; title: string; neighborhood: string; city: string; status: string;
   price_tnd: number; capacity: number; available_places: number; cover: string | null;
-  base_price_tnd?: number; // prix saisi ; price_tnd = prix affiché aux étudiants (+ pourcentage Nestora)
+  base_price_tnd?: number; // prix saisi ; price_tnd = prix affiché aux étudiants (+ pourcentage AlmaDwell)
 };
 export type ClientVisit = {
   id: string; reference: string; status: string; listing_id: string; listing_title: string; student_first_name: string;
@@ -99,7 +99,7 @@ export async function countPendingVisits(landlordId: string) {
   return count ?? 0;
 }
 
-// Free = open in the Nestora calendar AND in this client's calendar (calendar_slot_free).
+// Free = open in the AlmaDwell calendar AND in this client's calendar (calendar_slot_free).
 export async function slotFreeness(landlordId: string | null, slots: { date: string; hour: number }[]) {
   const admin = getSupabaseAdmin();
   const results = await Promise.all(slots.map(async (slot) => {

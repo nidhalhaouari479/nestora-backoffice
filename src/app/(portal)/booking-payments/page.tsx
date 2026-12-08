@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Check, CircleCheck, Clock, FileText, Info, Search, Upload } from "lucide-react";
+import { AlertCircle, AlertTriangle, BadgeCheck, Check, CircleCheck, Clock, FileText, Info, Search, Upload } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { BOOKING_STATUS, LOCKED_BOOKING, PAYMENT_PURPOSE, RECIPIENT, day, dayTime, normalize, tnd } from "@/lib/finance-shared";
@@ -10,6 +10,7 @@ import { Flash } from "@/components/admin/Flash";
 import { Select } from "@/components/admin/Select";
 import { AnomalyDialog, AttachProofDialog, ProofViewer, ReconciliationDialog, VerifyDialog, type BookingPaymentView } from "./BookingDialogs";
 import { todayInTunis } from "@/lib/calendar";
+import { validateReservationAction } from "./actions";
 
 export const metadata: Metadata = { title: "Paiements de réservation" };
 
@@ -19,7 +20,7 @@ type Row = {
   verified_amount_tnd: number | null; bank_reference: string | null; transaction_date: string | null; method: string | null; verification_source: string | null;
   verifier_name: string | null; reconciled_at: string | null; issue_note: string | null; student_id: string | null; payer_name: string | null; submitted_at: string;
   listings: { title: string; neighborhood: string | null } | null;
-  rental_cases: { reference: string; student_name: string; hold_id: string | null } | null;
+  rental_cases: { id: string; reference: string; student_name: string; hold_id: string | null; status: string } | null;
 };
 
 const FILTERS = [["all", "Tous les états"], ["pending", "À vérifier"], ["mismatch", "Écarts"], ["failed", "Échoué"], ["verified", "Confirmés"], ["missing", "Sans preuve"]] as const;
@@ -34,7 +35,7 @@ export default async function BookingPaymentsPage({ searchParams }: PageProps<"/
   const canManage = staff.permissions.includes("payments.approve");
 
   const { data, error } = await getSupabaseAdmin().from("payments")
-    .select("id, reference, kind, review_status, purpose, amount_tnd, expected_tnd, due_date, recipient, claimed_reference, proof_path, proof_uploaded_at, verified_amount_tnd, bank_reference, transaction_date, method, verification_source, verifier_name, reconciled_at, issue_note, student_id, payer_name, submitted_at, listings(title, neighborhood), rental_cases(reference, student_name, hold_id)")
+    .select("id, reference, kind, review_status, purpose, amount_tnd, expected_tnd, due_date, recipient, claimed_reference, proof_path, proof_uploaded_at, verified_amount_tnd, bank_reference, transaction_date, method, verification_source, verifier_name, reconciled_at, issue_note, student_id, payer_name, submitted_at, listings(title, neighborhood), rental_cases(id, reference, student_name, hold_id, status)")
     .order("submitted_at", { ascending: false }).limit(500);
   const rows = (data ?? []) as unknown as Row[];
   const names = await studentNames(rows.map((row) => row.student_id));
@@ -95,6 +96,7 @@ export default async function BookingPaymentsPage({ searchParams }: PageProps<"/
         )}
       </div>
       <Flash saved={query.saved} />
+      {typeof query.error === "string" && <p className="notice notice-error flash" role="alert"><AlertCircle size={16} aria-hidden="true" />{query.error}</p>}
       {error && <p className="notice notice-error flash" role="alert">Paiements indisponibles : applique la migration 202611240002_finance_operations.sql.</p>}
 
       <ul className="kpi-grid kpi-4">
@@ -190,7 +192,7 @@ export default async function BookingPaymentsPage({ searchParams }: PageProps<"/
 
               <div className="fin-section">
                 <div className="fin-section-head">
-                  <div><h4>Rapprochement</h4><p>{view.recipient === "landlord" ? "Paiement versé directement au propriétaire, non encaissé par Nestora." : "Encaissement à constater sur le compte Nestora."}</p></div>
+                  <div><h4>Rapprochement</h4><p>{view.recipient === "landlord" ? "Paiement versé directement au propriétaire, non encaissé par AlmaDwell." : "Encaissement à constater sur le compte AlmaDwell."}</p></div>
                 </div>
                 <div className="fin-amounts">
                   <div><small>Montant attendu</small><strong>{tnd(view.expected)}</strong><span>Échéance enregistrée</span></div>
@@ -212,6 +214,17 @@ export default async function BookingPaymentsPage({ searchParams }: PageProps<"/
                   <>
                     <p>Confirmation verrouillée · Correction via procédure financière</p>
                     {selected.status === "verified" && <ReconciliationDialog payment={view} />}
+                    {selected.status === "verified" && canManage && selected.row.rental_cases && ["open", "payment_review"].includes(selected.row.rental_cases.status) && (
+                      <form action={validateReservationAction}>
+                        <input type="hidden" name="id" value={selected.row.id} />
+                        <input type="hidden" name="case_id" value={selected.row.rental_cases.id} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <button type="submit" className="button-dark"><BadgeCheck size={16} aria-hidden="true" />Valider la réservation transmise</button>
+                      </form>
+                    )}
+                    {selected.status === "verified" && selected.row.rental_cases && !["open", "payment_review", "cancelled"].includes(selected.row.rental_cases.status) && (
+                      <span className="fin-tag tag-ok">Réservation validée</span>
+                    )}
                   </>
                 ) : (
                   <>

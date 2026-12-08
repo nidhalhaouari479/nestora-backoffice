@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-// Administrative history of a contract (client ↔ Nestora or student lease), shown on its record.
+// Administrative history of a contract (client ↔ AlmaDwell or student lease), shown on its record.
 // Logging never blocks the action: a missing table (migration 202611240001) is only reported.
 
 export type ContractKind = "client" | "lease";

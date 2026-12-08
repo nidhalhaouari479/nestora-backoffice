@@ -59,7 +59,7 @@ export default async function RefundsPage({ searchParams }: PageProps<"/refunds"
     const view: CaseView = {
       id: row.id, reference: row.reference, kind: row.kind, paymentRef: payment?.reference ?? "—", booking: payment?.rental_cases?.reference ?? "—", student: who(payment),
       amount: Number(payment?.verified_amount_tnd ?? payment?.amount_tnd ?? 0), expected: Number(payment?.expected_tnd ?? payment?.amount_tnd ?? 0),
-      collector: payment?.recipient === "landlord" ? "Propriétaire" : "Nestora", method: payment?.method ?? null, bankRef: payment?.bank_reference ?? null,
+      collector: payment?.recipient === "landlord" ? "Propriétaire" : "AlmaDwell", method: payment?.method ?? null, bankRef: payment?.bank_reference ?? null,
       date: payment?.transaction_date ? day(payment.transaction_date) : null,
       decision: row.decision_kind ? { kind: row.decision_kind, refund: row.refund_tnd, retained: row.retained_tnd, corrected: row.corrected_tnd, note: row.decision_note } : null,
       approver: row.approver_name,
@@ -80,7 +80,7 @@ export default async function RefundsPage({ searchParams }: PageProps<"/refunds"
   const openPayments = new Set(cases.filter((row) => ["review", "pending", "approved"].includes(row.status)).map((row) => row.payment_id));
   const options: PaymentOption[] = payments.filter((payment) => payment.review_status === "verified" && !openPayments.has(payment.id)).map((payment) => ({
     id: payment.id,
-    label: `${payment.reference} · ${who(payment)} · ${tnd2(Number(payment.verified_amount_tnd ?? payment.amount_tnd))} · ${payment.recipient === "landlord" ? "Propriétaire" : "Nestora"}${payment.rental_cases?.status === "cancelled" ? " · dossier annulé" : ""}`,
+    label: `${payment.reference} · ${who(payment)} · ${tnd2(Number(payment.verified_amount_tnd ?? payment.amount_tnd))} · ${payment.recipient === "landlord" ? "Propriétaire" : "AlmaDwell"}${payment.rental_cases?.status === "cancelled" ? " · dossier annulé" : ""}`,
   }));
 
   const kpis = [

@@ -57,14 +57,14 @@ export default async function LandlordContractsPage({ params, searchParams }: Pa
       <section className="panel table-panel">
         <header className="panel-header table-panel-header">
           <div>
-            <h3>Contrat avec Nestora</h3>
-            <p>Le contrat en vigueur entre le client et Nestora.</p>
+            <h3>Contrat avec AlmaDwell</h3>
+            <p>Le contrat en vigueur entre le client et AlmaDwell.</p>
           </div>
         </header>
         <ContractSummary contract={current} mode={mode} />
       </section>
 
-      <TablePanel title="Historique des contrats Nestora" hint="Tous les contrats signés avec ce client." count={records.contracts.length} empty="Aucun contrat enregistré.">
+      <TablePanel title="Historique des contrats AlmaDwell" hint="Tous les contrats signés avec ce client." count={records.contracts.length} empty="Aucun contrat enregistré.">
         <ContractsTable contracts={records.contracts}
           action={canManage ? (contract) => <ContractActions kind="client" landlordId={landlord.id} id={contract.id} status={contract.status} returnTo={`/landlords/${landlord.id}/contracts`} hasDocument={Boolean(contract.document_url)} /> : undefined} />
       </TablePanel>

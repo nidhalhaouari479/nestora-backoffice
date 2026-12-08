@@ -20,7 +20,7 @@ export function ClientContractDialog({ variant, clients, contract, defaultClient
   const titles = { create: "Nouveau contrat client", edit: "Modifier le brouillon", activate: "Mettre le contrat en vigueur" };
   const submit = { create: "Créer le contrat", edit: "Enregistrer les modifications", activate: "Mettre en vigueur" };
   return (
-    <ActionDialog label={label} buttonClass={buttonClass} title={titles[variant]} description="Accord commercial entre Nestora et un propriétaire" action={saveClientContractAction} submitLabel={submit[variant]} wide>
+    <ActionDialog label={label} buttonClass={buttonClass} title={titles[variant]} description="Accord commercial entre AlmaDwell et un propriétaire" action={saveClientContractAction} submitLabel={submit[variant]} wide>
       {(state) => <ClientContractFields state={state} variant={variant} clients={clients} contract={contract} defaultClientId={defaultClientId} markupPct={markupPct} clientPct={clientPct} today={today} />}
     </ActionDialog>
   );
@@ -51,7 +51,7 @@ function ClientContractFields({ state, variant, clients, contract, defaultClient
         <p className="field-badge">{client ? LANDLORD_MODES[client.mode].label : "—"}</p>
       </div>
       <div className="form-field">
-        <label>Part Nestora</label>
+        <label>Part AlmaDwell</label>
         <p className="field-badge">+{markupPct} % étudiant · −{clientPct} % client</p>
         <p className="field-hint">Taux des Réglages, figés à la création · non modifiables ici.</p>
       </div>

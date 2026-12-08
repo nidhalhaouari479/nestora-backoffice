@@ -33,7 +33,7 @@ export async function quickCreateLandlordAction(input: {
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) fieldErrors.email = "Adresse email invalide.";
   if (values.rib && (!/^[\d ]+$/.test(values.rib) || values.rib.replace(/\D/g, "").length !== 20)) fieldErrors.rib = "Le RIB tunisien compte 20 chiffres.";
   if (values.management_mode === "delegated") {
-    if (!values.rib) fieldErrors.rib = "Obligatoire en mandat complet : Nestora y verse les loyers.";
+    if (!values.rib) fieldErrors.rib = "Obligatoire en mandat complet : AlmaDwell y verse les loyers.";
     if (!values.bank_name) fieldErrors.bank_name = "Obligatoire en mandat complet.";
   }
   if (Object.keys(fieldErrors).length) return { ok: false, error: "Corrige les champs signalés.", fieldErrors };

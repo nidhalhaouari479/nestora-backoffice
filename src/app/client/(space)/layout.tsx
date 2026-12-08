@@ -28,7 +28,7 @@ export default async function ClientSpaceLayout({ children }: LayoutProps<"/clie
       label: "Gestion",
       items: [
         { href: "/client/finances", label: "Finances", icon: "card" },
-        { href: "/client/contrat", label: "Contrat Nestora", icon: "scroll" },
+        { href: "/client/contrat", label: "Contrat AlmaDwell", icon: "scroll" },
         { href: "/client/contrats-etudiants", label: "Contrats étudiants", icon: "file" },
       ],
     },
@@ -37,7 +37,7 @@ export default async function ClientSpaceLayout({ children }: LayoutProps<"/clie
   return (
     <PortalShell
       groups={groups}
-      user={{ name: account.fullName, roleLabel: `${account.mode === "direct" ? "Client responsable" : "Mandat Nestora"} · ${account.companyName ?? account.reference}` }}
+      user={{ name: account.fullName, roleLabel: `${account.mode === "direct" ? "Client responsable" : "Mandat AlmaDwell"} · ${account.companyName ?? account.reference}` }}
       today={formatToday()}
       brandSubtitle="Espace client"
       logoutHref="/api/auth/logout?to=client"

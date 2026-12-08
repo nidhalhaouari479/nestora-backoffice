@@ -4,7 +4,7 @@ import { Children, isValidElement, type ReactNode, useEffect, useId, useLayoutEf
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
-// Drop-in replacement for <select> with the Nestora look (the native dropdown list depends on the OS).
+// Drop-in replacement for <select> with the AlmaDwell look (the native dropdown list depends on the OS).
 // Same usage: <Select name value|defaultValue onChange><option value="…">…</option></Select>.
 // The value is sent with the form through a hidden input; onChange receives { target: { value } }.
 

@@ -59,7 +59,7 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
   const kpis = [
     { tone: "green", label: "En vigueur", value: active.length, hint: `${money(active.reduce((sum, lease) => sum + lease.monthly_rent_tnd, 0))} de loyers / mois` },
     { tone: "yellow", label: "Clients responsables", value: active.filter((lease) => lease.collected_by === "direct").length, hint: "Loyer encaissé par le client" },
-    { tone: "blue", label: "Mandat Nestora", value: active.filter((lease) => lease.collected_by === "delegated").length, hint: "Loyer encaissé par Nestora" },
+    { tone: "blue", label: "Mandat AlmaDwell", value: active.filter((lease) => lease.collected_by === "delegated").length, hint: "Loyer encaissé par AlmaDwell" },
     { tone: "sand", label: "Brouillons", value: records.leases.filter((lease) => lease.status === "draft").length, hint: "À finaliser et signer" },
   ];
 
@@ -101,7 +101,7 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
           <Select name="mode" defaultValue={mode} aria-label="Type de client">
             <option value="all">Tous les types</option>
             <option value="direct">Client responsable</option>
-            <option value="delegated">Mandat Nestora</option>
+            <option value="delegated">Mandat AlmaDwell</option>
           </Select>
           <button type="submit" className="button-outline">Filtrer</button>
         </form>

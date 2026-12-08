@@ -165,7 +165,7 @@ export async function executeCaseAction(_state: ActionState, formData: FormData)
   if (row.status !== "approved") return fail(formData, "Ce dossier n’est pas approuvé.");
   const admin = getSupabaseAdmin();
   const now = new Date().toISOString();
-  const collector = payment.recipient === "landlord" ? "Propriétaire" : "Nestora";
+  const collector = payment.recipient === "landlord" ? "Propriétaire" : "AlmaDwell";
   let changes: Record<string, unknown>;
   let action: string;
   let note: string;
@@ -199,7 +199,7 @@ export async function executeCaseAction(_state: ActionState, formData: FormData)
       if (formData.get("confirm") !== "1") return fail(formData, "Confirmez la vérification du montant réel.");
       const ownerSource = source === "Relevé du propriétaire consulté";
       if (payment.recipient === "landlord" && !ownerSource) return fail(formData, "Ce paiement a été perçu par le propriétaire : consultez son justificatif bancaire.");
-      if (payment.recipient !== "landlord" && ownerSource) return fail(formData, "Le paiement initial a été reçu par Nestora, pas par le propriétaire.");
+      if (payment.recipient !== "landlord" && ownerSource) return fail(formData, "Le paiement initial a été reçu par AlmaDwell, pas par le propriétaire.");
       changes = { execution_date: date, execution_method: source, execution_reference: reference, execution_amount_tnd: row.corrected_tnd };
       action = "Correction vérifiée et clôturée";
       note = `Écriture de correction : montant ${tnd2(amount)} → ${tnd2(Number(row.corrected_tnd))}. Source : ${source}. Référence : ${reference}.`;

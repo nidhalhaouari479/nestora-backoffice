@@ -6,7 +6,7 @@ import { nestoraCalendarAction } from "./actions";
 
 export const metadata: Metadata = { title: "Planning" };
 
-// Nestora team calendar, 8:00 → 19:00. Confirmed visits appear in green automatically.
+// AlmaDwell team calendar, 8:00 → 19:00. Confirmed visits appear in green automatically.
 export default async function PlanningPage({ searchParams }: PageProps<"/planning">) {
   const staff = await requireStaff("planning");
   const week = await getCalendarWeek(null, parseWeekStart((await searchParams).week), { showStudentNames: true });
@@ -17,7 +17,7 @@ export default async function PlanningPage({ searchParams }: PageProps<"/plannin
       <div className="page-heading">
         <div>
           <p className="eyebrow">Contrôle</p>
-          <h2>Planning Nestora</h2>
+          <h2>Planning AlmaDwell</h2>
           <p>Les disponibilités de l’équipe pour les visites. Un étudiant ne peut demander qu’un créneau libre ici ET dans le calendrier du client.</p>
         </div>
       </div>

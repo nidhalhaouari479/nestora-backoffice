@@ -35,7 +35,7 @@ export function SettingsForm({ settings }: { settings: AppSettings }) {
         </Field>
       </div>
 
-      <h3 className="form-section-title">Pourcentages Nestora</h3>
+      <h3 className="form-section-title">Pourcentages AlmaDwell</h3>
       <div className="form-grid">
         <Field label="Pourcentage étudiant (%) *" name="listing_markup_pct" error={errors.listing_markup_pct}
           hint="Ajouté au prix saisi de chaque maison : l’étudiant voit et paie le prix + ce pourcentage. Le modifier recalcule le prix affiché de toutes les maisons.">
@@ -48,7 +48,7 @@ export function SettingsForm({ settings }: { settings: AppSettings }) {
       </div>
       <p className="notice notice-info rates-example">
         Exemple pour une maison saisie à <strong>{example} TND</strong> : l’étudiant paie <strong>{nf.format(studentPays)} TND</strong>,
-        le client reçoit <strong>{nf.format(clientGets)} TND</strong>, Nestora garde <strong>{nf.format(studentPays - clientGets)} TND</strong>.
+        le client reçoit <strong>{nf.format(clientGets)} TND</strong>, AlmaDwell garde <strong>{nf.format(studentPays - clientGets)} TND</strong>.
       </p>
 
       <h3 className="form-section-title">Visites</h3>

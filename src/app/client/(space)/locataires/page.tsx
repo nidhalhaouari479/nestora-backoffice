@@ -39,7 +39,7 @@ export default async function ClientTenantsPage() {
         </div>
       </div>
       <p className="notice notice-info flash">
-        {LANDLORD_MODES[account.mode].label} : {direct ? "tu vois toutes les coordonnées de tes locataires et tu es leur contact direct." : "Nestora est l’interlocuteur des étudiants ; tu vois leur nom et leur numéro."}
+        {LANDLORD_MODES[account.mode].label} : {direct ? "tu vois toutes les coordonnées de tes locataires et tu es leur contact direct." : "AlmaDwell est l’interlocuteur des étudiants ; tu vois leur nom et leur numéro."}
       </p>
 
       <section className="panel table-panel">

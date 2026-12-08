@@ -7,7 +7,7 @@ const TABS = [
   { key: "calendar", label: "Calendrier", path: "/calendar" },
 ] as const;
 
-// Sub-navigation of one client: record, contracts (Nestora + students), finances, calendar.
+// Sub-navigation of one client: record, contracts (AlmaDwell + students), finances, calendar.
 export function LandlordTabs({ id, current }: { id: string; current: (typeof TABS)[number]["key"] }) {
   return (
     <nav className="tabs" aria-label="Sections du client">

@@ -25,7 +25,7 @@ export function LandlordForm({ landlord, markupPct, clientPct }: { landlord?: La
       <h3 className="form-section-title">Type de client</h3>
       <input type="hidden" name="management_mode" value={mode} />
       <div className="mode-switch-row">
-        <span className={!direct ? "is-on" : ""}>Mandat complet Nestora</span>
+        <span className={!direct ? "is-on" : ""}>Mandat complet AlmaDwell</span>
         <button type="button" role="switch" aria-checked={direct} aria-label="Client responsable (encaisse lui-même le loyer)"
           className="mode-switch" onClick={() => setMode(direct ? "delegated" : "direct")}>
           <span aria-hidden="true" />
@@ -38,23 +38,23 @@ export function LandlordForm({ landlord, markupPct, clientPct }: { landlord?: La
         <ul>
           <li><Check size={14} aria-hidden="true" />{info.rentFlow}</li>
           <li><Check size={14} aria-hidden="true" />{info.studentAccess}</li>
-          <li><Check size={14} aria-hidden="true" />Portail : page Finances, contrat avec Nestora et contrats avec les étudiants.</li>
-          {!direct && <li><X size={14} aria-hidden="true" />Pas de contact direct avec l’étudiant : Nestora s’occupe de tout.</li>}
+          <li><Check size={14} aria-hidden="true" />Portail : page Finances, contrat avec AlmaDwell et contrats avec les étudiants.</li>
+          {!direct && <li><X size={14} aria-hidden="true" />Pas de contact direct avec l’étudiant : AlmaDwell s’occupe de tout.</li>}
         </ul>
         {landlord && landlord.management_mode !== mode && (
           <p className="notice notice-info">Les baux déjà créés gardent leur fonctionnement. Le nouveau type s’applique aux prochains baux et à ce que le client voit sur son portail.</p>
         )}
       </div>
       <p className="notice notice-info mode-share">
-        Part Nestora (<Link href="/settings">Réglages</Link>) : {markupPct} % ajouté au prix saisi pour l’étudiant + {clientPct} % retenu sur le prix saisi du client.
-        {direct ? " Le client encaisse le prix affiché et verse à Nestora les deux parts." : " Nestora encaisse le prix affiché et verse au client son prix saisi moins le pourcentage client."}
+        Part AlmaDwell (<Link href="/settings">Réglages</Link>) : {markupPct} % ajouté au prix saisi pour l’étudiant + {clientPct} % retenu sur le prix saisi du client.
+        {direct ? " Le client encaisse le prix affiché et verse à AlmaDwell les deux parts." : " AlmaDwell encaisse le prix affiché et verse au client son prix saisi moins le pourcentage client."}
       </p>
       <div className="form-grid">
         <Field label={direct ? "Banque du client" : "Banque du client *"} name="bank_name" error={errors.bank_name}>
           <input id="bank_name" name="bank_name" defaultValue={v.text("bank_name", landlord?.bank_name)} placeholder="BIAT" />
         </Field>
         <Field label={direct ? "RIB du client" : "RIB du client *"} name="rib" error={errors.rib}
-          hint={direct ? "Optionnel : le client encaisse lui-même ses loyers." : "20 chiffres. Nestora y verse chaque mois le prix saisi."}>
+          hint={direct ? "Optionnel : le client encaisse lui-même ses loyers." : "20 chiffres. AlmaDwell y verse chaque mois le prix saisi."}>
           <input id="rib" name="rib" inputMode="numeric" defaultValue={v.text("rib", landlord?.rib)} placeholder="08 006 0001234567890 25" />
         </Field>
       </div>

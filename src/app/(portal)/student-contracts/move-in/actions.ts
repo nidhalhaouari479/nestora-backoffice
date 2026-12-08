@@ -174,6 +174,8 @@ export async function rescheduleAppointmentAction(_state: ActionState, formData:
     first_proposed_date: ctx.moveIn.first_proposed_date ?? ctx.moveIn.appointment_date ?? date,
   });
   if (error) return { error: "Enregistrement impossible. Réessaie.", values: formValues(formData) };
+  // New date = new proposal to the student (ignored before migration 202612080030).
+  await update(ctx.supabase, ctx.lease.id, { arrival_proposed_at: new Date().toISOString(), arrival_decision: null, arrival_decision_at: null, arrival_alternative: null, arrival_note: null });
   await logContractEvent("lease", ctx.lease.id, `Rendez-vous à reconfirmer : ${before} → ${frDate(date)} ${time} ; motif : ${reason}`, ctx.staff);
   back(ctx.lease.id);
 }
@@ -288,4 +290,75 @@ async function saveOnSite(ctx: Ctx, next: MoveIn, signedPath: string | null): Pr
     ctx.lease.document_path = signedPath;
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Parcours étudiant (app AlmaDwell) — migration 202612080030_move_in_journey.sql
+// ---------------------------------------------------------------------------
+const JOURNEY_MISSING = "Parcours étudiant indisponible : applique la migration 202612080030_move_in_journey.sql.";
+
+function journeyError(error: { code?: string; message?: string } | null) {
+  if (!error) return null;
+  return error.code === "42703" || error.code === "PGRST204" || /column/i.test(error.message ?? "") ? JOURNEY_MISSING : "Enregistrement impossible. Réessaie.";
+}
+
+// Étape 02 : la dernière version PDF du contrat devient consultable par l'étudiant, qui doit la confirmer.
+export async function shareContractVersionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await context(formData);
+  if ("error" in ctx) return { error: ctx.error };
+  const version = ctx.moveIn.draft_documents.length;
+  if (version === 0) return { error: "Ajoute d’abord le PDF du contrat (étape 1)." };
+  if ((ctx.moveIn.contract_version ?? 0) === version && !ctx.moveIn.correction_message) return { error: `La version ${version} est déjà à disposition de l’étudiant. Ajoute une nouvelle version pour la remplacer.` };
+  const error = journeyError(await update(ctx.supabase, ctx.lease.id, {
+    contract_version: version, contract_shared_at: new Date().toISOString(), contract_decision: null, contract_decision_version: null,
+    contract_decision_at: null, contract_change_request: null, contract_approved_at: null, correction_message: null, correction_at: null,
+  }));
+  if (error) return { error };
+  await logContractEvent("lease", ctx.lease.id, `Version ${version} du contrat mise à disposition de l’étudiant`, ctx.staff);
+  back(ctx.lease.id);
+}
+
+// Étape 02 → 03 : l'étudiant a confirmé la version en cours ; l'équipe valide, le solde s'ouvre.
+export async function approveStudentContractAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await context(formData);
+  if ("error" in ctx) return { error: ctx.error };
+  const m = ctx.moveIn;
+  if (m.contract_approved_at) return { error: "Contrat déjà validé." };
+  if (m.contract_decision !== "accepted" || m.contract_decision_version !== m.contract_version) {
+    return { error: "L’étudiant doit d’abord confirmer la version en cours du contrat dans l’app." };
+  }
+  const error = journeyError(await update(ctx.supabase, ctx.lease.id, { contract_approved_at: new Date().toISOString(), doc_ready: true }));
+  if (error) return { error };
+  await logContractEvent("lease", ctx.lease.id, `Contrat validé (version ${m.contract_version}) · paiement du solde ouvert à l’étudiant`, ctx.staff);
+  back(ctx.lease.id);
+}
+
+// Étape 02 : un élément du dossier est à corriger (message visible par l'étudiant).
+export async function requestStudentCorrectionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await context(formData);
+  if ("error" in ctx) return { error: ctx.error };
+  const message = text(formData, "message").slice(0, 1000);
+  if (message.length < 5) return { error: "Décris la correction demandée.", fieldErrors: { message: "5 caractères minimum." }, values: formValues(formData) };
+  const error = journeyError(await update(ctx.supabase, ctx.lease.id, {
+    correction_message: message, correction_at: new Date().toISOString(), contract_decision: null, contract_approved_at: null,
+  }));
+  if (error) return { error, values: formValues(formData) };
+  await logContractEvent("lease", ctx.lease.id, `Correction demandée à l’étudiant : ${message.slice(0, 300)}`, ctx.staff);
+  back(ctx.lease.id);
+}
+
+// Étape 04 : la date enregistrée est proposée à l'étudiant, qui l'accepte ou la refuse dans l'app.
+export async function proposeArrivalAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await context(formData);
+  if ("error" in ctx) return { error: ctx.error };
+  if (ctx.moveIn.confirmed_at) return { error: "Rendez-vous déjà confirmé : utilise « Reprogrammer »." };
+  const date = text(formData, "proposal_date") || ctx.moveIn.appointment_date || "";
+  if (!DATE.test(date)) return { error: "Choisis la date à proposer.", fieldErrors: { proposal_date: "Date obligatoire." }, values: formValues(formData) };
+  const error = journeyError(await update(ctx.supabase, ctx.lease.id, {
+    appointment_date: date, first_proposed_date: ctx.moveIn.first_proposed_date ?? date, arrival_proposed_at: new Date().toISOString(),
+    arrival_decision: null, arrival_decision_at: null, arrival_alternative: null, arrival_note: null, student_agreed: false,
+  }));
+  if (error) return { error, values: formValues(formData) };
+  await logContractEvent("lease", ctx.lease.id, `Date d’arrivée proposée à l’étudiant : ${frDate(date)}`, ctx.staff);
+  back(ctx.lease.id);
 }

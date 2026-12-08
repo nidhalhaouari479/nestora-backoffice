@@ -29,7 +29,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
         <div>
           <p className="eyebrow">Étudiants</p>
           <h2>Étudiants</h2>
-          <p>Tous les étudiants inscrits sur le site Nestora.</p>
+          <p>Tous les étudiants inscrits sur le site AlmaDwell.</p>
         </div>
       </div>
 

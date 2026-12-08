@@ -25,7 +25,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <div>
           <p className="eyebrow">Paramètres</p>
           <h2>Réglages</h2>
-          <p>Coordonnées bancaires affichées aux étudiants, pourcentages Nestora (étudiant et client), prix d’une visite payante, portefeuille et parrainage.</p>
+          <p>Coordonnées bancaires affichées aux étudiants, pourcentages AlmaDwell (étudiant et client), prix d’une visite payante, portefeuille et parrainage.</p>
         </div>
       </div>
 

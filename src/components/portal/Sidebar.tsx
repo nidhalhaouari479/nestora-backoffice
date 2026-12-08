@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
+import { BrandLogo, Wordmark } from "@/components/BrandLogo";
 import { NavIcon } from "./NavIcon";
 import { isActive, type NavGroup } from "./nav";
 
@@ -38,7 +38,7 @@ export function Sidebar({ groups, user, brandSubtitle, logoutHref, collapsed, va
       <div className="sidebar-brand">
         <BrandLogo size={34} onLight />
         <div className="sidebar-brand-text">
-          <strong>Nestora</strong>
+          <strong><Wordmark /></strong>
           <small>{brandSubtitle}</small>
         </div>
         {variant === "drawer" && (

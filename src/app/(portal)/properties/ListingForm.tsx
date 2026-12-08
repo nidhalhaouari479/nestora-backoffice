@@ -30,7 +30,7 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
   const [facultyQuery, setFacultyQuery] = useState("");
-  // Entered price → price shown to students (entered price + Nestora percentage), updated while typing.
+  // Entered price → price shown to students (entered price + AlmaDwell percentage), updated while typing.
   const [basePrice, setBasePrice] = useState(() => v.text("price_tnd", listing?.base_price_tnd ?? listing?.price_tnd));
   const [baseSale, setBaseSale] = useState(() => v.text("sale_price_tnd", listing ? listing.base_sale_price_tnd ?? (listing.base_price_tnd === undefined ? listing.sale_price_tnd : null) : null));
   const shown = (value: string) => (/^\d+$/.test(value) && Number(value) > 0 ? `${markedUpPrice(Number(value), markupPct)} TND` : "—");

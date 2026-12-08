@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <p className="eyebrow">Accès équipe</p>
       <h1>Bienvenue.</h1>
       <p className="auth-lead">Connecte-toi avec ton compte d’entreprise. L’accès est limité selon ton rôle.</p>
-      <LoginForm initialError={error === "not_staff" ? "Ce compte n’a pas accès au portail Nestora Ops." : undefined} />
+      <LoginForm initialError={error === "not_staff" ? "Ce compte n’a pas accès au portail AlmaDwell Ops." : undefined} />
     </section>
   );
 }

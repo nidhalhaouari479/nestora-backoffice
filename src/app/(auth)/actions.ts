@@ -34,7 +34,7 @@ export async function loginAction(_state: FormState, formData: FormData): Promis
   if (!member?.isActive) {
     await audit("login_blocked_not_staff", data.user.id, null, { email });
     await supabase.auth.signOut({ scope: "local" });
-    return { error: "Ce compte n’a pas accès au portail Nestora Ops." };
+    return { error: "Ce compte n’a pas accès au portail AlmaDwell Ops." };
   }
 
   const { data: claims } = await supabase.auth.getClaims(data.session.access_token);

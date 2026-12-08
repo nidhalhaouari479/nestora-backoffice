@@ -15,13 +15,14 @@ const MESSAGES: Record<string, string> = {
   completed: "Visite marquée comme effectuée.",
   movein: "Emménagement terminé · contrat en vigueur.",
   proof: "Justificatif enregistré. Le paiement n'est pas confirmé.",
+  reservation_validated: "Réservation validée : le dossier passe en « Contrat en préparation » et l’étudiant est prévenu.",
   verified: "Paiement confirmé après rapprochement indépendant.",
   mismatch: "Écart enregistré. Échéance non marquée payée.",
   duplicate: "Doublon détecté : confirmation bloquée.",
   anomaly: "Anomalie enregistrée sans confirmation de paiement.",
   generated: "Échéances créées, sans doublon.",
   rent_verified: "Encaissement vérifié ajouté au relevé mensuel.",
-  rent_reported: "Déclaration propriétaire enregistrée, distincte des encaissements Nestora.",
+  rent_reported: "Déclaration propriétaire enregistrée, distincte des encaissements AlmaDwell.",
   rent_checked: "Déclaration vérifiée : paiement confirmé.",
   reminder: "Relance consignée.",
   scheduled: "Versement programmé. Aucun règlement n’a encore été confirmé.",
@@ -38,6 +39,10 @@ const MESSAGES: Record<string, string> = {
   hold_cancelled: "Option annulée. L’étudiant est prévenu, sans pénalité.",
   verification_approved: "Document accepté. L’étudiant est prévenu.",
   verification_rejected: "Document refusé. Le motif est envoyé à l’étudiant en notification.",
+  verification_correction: "Correction demandée. L’étudiant est prévenu et peut renvoyer un document.",
+  name_change_approved: "Nouveau nom appliqué. L’étudiant est prévenu.",
+  name_change_rejected: "Modification du nom refusée. Le motif est envoyé à l’étudiant.",
+  submissions_approved: "Soumissions validées. L’étudiant est prévenu.",
 };
 
 // Confirmation shown as a toast after a redirect (?saved=created|updated|…), then removed from the URL.

@@ -1,0 +1,9 @@
+/* AlmaDwell backoffice · movein */
+
+/* Parcours étudiant (app) panel on « Contrat & emménagement » */
+.journey-forms { display: grid; gap: 10px; margin-top: 6px; }
+.journey-forms .step-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.journey-forms .step-form { margin: 0; }
+.journey-forms textarea { width: 100%; min-height: 64px; resize: vertical; }
+.journey-forms .notice-warning { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff4e3; color: #7a4f17; font-size: 13px; line-height: 1.5; }
+.journey-forms .notice-teal { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; }

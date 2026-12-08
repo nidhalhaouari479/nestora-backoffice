@@ -12,7 +12,7 @@ import { logContractEvent } from "@/lib/contract-events";
 import { contractFile, removeContractDocument, uploadContractDocument, validateContractDocument } from "@/lib/storage";
 import type { ContractStatus, LandlordMode } from "@/lib/landlord-shared";
 
-// « Contrats clients » : accords commerciaux entre Nestora et ses propriétaires.
+// « Contrats clients » : accords commerciaux entre AlmaDwell et ses propriétaires.
 // One contract in force per client; activating a new one ends the previous one (after confirmation).
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

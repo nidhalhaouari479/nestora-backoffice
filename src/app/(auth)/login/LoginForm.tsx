@@ -13,7 +13,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
     <form action={formAction} className="auth-fields" noValidate={false}>
       <label className="field">
         <span>Adresse e-mail</span>
-        <input name="email" type="email" autoComplete="username" placeholder="admin@nestora.tn" required autoFocus />
+        <input name="email" type="email" autoComplete="username" placeholder="admin@almadwell.tn" required autoFocus />
       </label>
       <label className="field">
         <span>Mot de passe</span>

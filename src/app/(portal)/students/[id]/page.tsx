@@ -9,6 +9,9 @@ import {
   CASE_STATUSES, HOLD_STATUSES, PROFILE_FIELD_LABELS, REFERRAL_STATUSES, VISIT_STATUSES, WALLET_KINDS,
   formatDate, formatTnd, genderLabel, getProfileChanges, getStudent, getStudentWallet, studentName, studentPhone,
 } from "@/lib/students";
+import { DOCUMENT_LABELS, STATUS_LABELS, getStudentAccount, type StudentAccount } from "@/lib/verifications";
+import { Flash } from "@/components/admin/Flash";
+import { ApproveAllDialog, CorrectionDialog } from "../../verifications/ReviewDialogs";
 
 export const metadata: Metadata = { title: "Fiche étudiant" };
 
@@ -32,14 +35,57 @@ function Section({ title, hint, count, empty, children }: { title: string; hint:
   );
 }
 
-export default async function StudentPage({ params }: PageProps<"/students/[id]">) {
+function AccountPanel({ account, userId, returnTo }: { account: StudentAccount; userId: string; returnTo: string }) {
+  const steps = [
+    { label: "Identité", step: account.identity },
+    { label: "Faculté", step: account.faculty },
+    { label: "Photo de profil", step: account.photo },
+  ];
+  const waiting = steps.filter((item) => item.step?.status === "pending").length + (account.name_change ? 1 : 0);
+  return (
+    <section className="panel table-panel">
+      <header className="panel-header table-panel-header">
+        <div>
+          <h3>Vérifications et demandes</h3>
+          <p>Dernier document de chaque étape, modifications en attente et préférences de notification de l’étudiant.</p>
+        </div>
+        {account.can_manage && waiting > 0 && <ApproveAllDialog userId={userId} count={waiting} returnTo={returnTo} />}
+      </header>
+      <dl className="info-list">
+        {steps.map(({ label, step }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {step ? (
+                <>
+                  <span className={`pill pill-${STATUS_LABELS[step.status]?.tone ?? "neutral"}`}>{STATUS_LABELS[step.status]?.label ?? step.status}</span>{" "}
+                  {DOCUMENT_LABELS[step.document_type]}{step.document_number ? ` · n° ${step.document_number}` : ""} · {formatDate(step.submitted_at, true)}
+                  {step.review_note && <small>« {step.review_note} »</small>}
+                  {account.can_manage && step.status === "approved" && label !== "Photo de profil" && (
+                    <> {" "}<CorrectionDialog id={step.id} summary={`${label} · ${DOCUMENT_LABELS[step.document_type]}`} returnTo={returnTo} /></>
+                  )}
+                </>
+              ) : "Aucun document"}
+            </dd>
+          </div>
+        ))}
+        <div><dt>Nom demandé</dt><dd>{account.name_change ? <><strong>{account.name_change.first_name} {account.name_change.last_name}</strong> · <Link href="/verifications" className="table-link">à vérifier</Link></> : "—"}</dd></div>
+        <div><dt>Nouveau numéro en attente</dt><dd>{account.phone_change ? `${account.phone_change.number} · ${formatDate(account.phone_change.requested_at, true)} (code à confirmer par l’étudiant)` : "—"}</dd></div>
+        <div><dt>Notifications</dt><dd>Suivi du logement : {account.preferences.housing_updates ? "oui" : "non"} · Actualités : {account.preferences.news ? "oui" : "non"}</dd></div>
+      </dl>
+    </section>
+  );
+}
+
+export default async function StudentPage({ params, searchParams }: PageProps<"/students/[id]">) {
   await requireStaff("students");
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const student = await getStudent(id);
   if (!student) notFound();
   const { profile, favorites, visits, holds, cases } = student;
-  const [changes, wallet] = await Promise.all([getProfileChanges(id), getStudentWallet(id)]);
+  const [changes, wallet, account] = await Promise.all([getProfileChanges(id), getStudentWallet(id), getStudentAccount(profile.user_id)]);
+  const query = await searchParams;
   const display = (field: string, value: string | null) =>
     field === "gender" ? genderLabel(value) : field === "preferred_channel" ? (value === "sms" ? "SMS" : value === "whatsapp" ? "WhatsApp" : value) : value;
 
@@ -69,6 +115,8 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
         </div>
       </div>
 
+      <Flash saved={query.saved} />
+
       <section className="panel table-panel">
         <header className="panel-header table-panel-header">
           <div>
@@ -82,6 +130,8 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
           ))}
         </dl>
       </section>
+
+      {account && profile.user_id && <AccountPanel account={account} userId={profile.user_id} returnTo={`/students/${id}`} />}
 
       <section className="panel table-panel">
         <header className="panel-header table-panel-header">

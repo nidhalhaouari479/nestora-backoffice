@@ -24,7 +24,7 @@ export default async function ClientLeasesPage() {
           <p>{LANDLORD_MODES[account.mode].signer}. {active.length} contrat{active.length > 1 ? "s" : ""} en vigueur · {money(monthly)} de loyers par mois.</p>
         </div>
       </div>
-      <TablePanel title="Contrats" hint={account.mode === "direct" ? "Avec toutes les coordonnées de tes locataires." : "Nestora gère les étudiants : nom et numéro uniquement."}
+      <TablePanel title="Contrats" hint={account.mode === "direct" ? "Avec toutes les coordonnées de tes locataires." : "AlmaDwell gère les étudiants : nom et numéro uniquement."}
         count={leases.length} empty="Aucun contrat étudiant pour le moment.">
         <LeasesTable leases={leases} contacts={contacts} />
       </TablePanel>

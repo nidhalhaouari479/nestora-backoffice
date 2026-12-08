@@ -26,7 +26,7 @@ export default async function LandlordCalendarPage({ params, searchParams }: Pag
         <div>
           <p className="eyebrow">Clients · {landlord.reference}</p>
           <h2>Calendrier de {landlord.full_name}</h2>
-          <p>Le client gère ce calendrier depuis son portail. Les étudiants ne voient que les créneaux libres ici ET dans le planning Nestora.</p>
+          <p>Le client gère ce calendrier depuis son portail. Les étudiants ne voient que les créneaux libres ici ET dans le planning AlmaDwell.</p>
         </div>
         <div className="page-actions">
           <Link href={`/landlords/${landlord.id}`} className="button-outline"><ArrowLeft size={16} aria-hidden="true" />Fiche client</Link>

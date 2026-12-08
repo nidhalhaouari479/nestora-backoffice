@@ -39,7 +39,7 @@ export function QuickLandlordDialog({ onCreated, onClose }: { onCreated: (landlo
     <QuickModal title="Nouveau client" description="Il sera sélectionné pour cette maison. Tu pourras compléter sa fiche (accès portail, adresse…) plus tard."
       busy={busy} error={result.error} submitLabel="Créer le client" onSubmit={submit} onClose={onClose}>
       <div className="mode-switch-row">
-        <span className={!direct ? "is-on" : ""}>Mandat complet Nestora</span>
+        <span className={!direct ? "is-on" : ""}>Mandat complet AlmaDwell</span>
         <button type="button" role="switch" aria-checked={direct} aria-label="Client responsable (encaisse lui-même le loyer)"
           className="mode-switch" onClick={() => setMode(direct ? "delegated" : "direct")}><span aria-hidden="true" /></button>
         <span className={direct ? "is-on" : ""}>Client responsable</span>
@@ -58,7 +58,7 @@ export function QuickLandlordDialog({ onCreated, onClose }: { onCreated: (landlo
         <QuickField id="q_bank" label={direct ? "Banque" : "Banque *"} error={errors.bank_name}>
           <input id="q_bank" value={form.bank_name} onChange={set("bank_name")} placeholder="BIAT" />
         </QuickField>
-        <QuickField id="q_rib" label={direct ? "RIB" : "RIB *"} error={errors.rib} hint={direct ? "Optionnel." : "20 chiffres : Nestora y verse le prix saisi."}>
+        <QuickField id="q_rib" label={direct ? "RIB" : "RIB *"} error={errors.rib} hint={direct ? "Optionnel." : "20 chiffres : AlmaDwell y verse le prix saisi."}>
           <input id="q_rib" inputMode="numeric" value={form.rib} onChange={set("rib")} placeholder="08 006 0001234567890 25" />
         </QuickField>
       </div>

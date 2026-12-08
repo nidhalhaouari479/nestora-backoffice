@@ -41,7 +41,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/">) {
       today={formatToday()}
       brandSubtitle="Ops"
       logoutHref="/api/auth/logout"
-      fallbackTitle="Nestora Ops"
+      fallbackTitle="AlmaDwell Ops"
       notifications={{ count: counts.urgent, href: "/workspace", label: "Actions urgentes" }}
       searchPermissions={staff.permissions}
     >

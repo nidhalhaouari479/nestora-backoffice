@@ -29,10 +29,10 @@ export default async function ClientCalendarPage({ searchParams }: PageProps<"/c
         paintKinds={CLIENT_CALENDAR_PERMISSIONS.paintKinds}
         selectableKinds={["open", "blocked"]}
         ruleKinds={["blocked"]}
-        // Meetings set by the Nestora team (with the client or other) are all "Rendez-vous avec Nestora" here.
+        // Meetings set by the AlmaDwell team (with the client or other) are all "Rendez-vous avec AlmaDwell" here.
         legend={["student_visit", "other", "blocked", "open"]}
         displayAs={{ client_meeting: "other" }}
-        labels={{ other: { label: "Rendez-vous avec Nestora", short: "Nestora" } }}
+        labels={{ other: { label: "Rendez-vous avec AlmaDwell", short: "AlmaDwell" } }}
       />
     </div>
   );

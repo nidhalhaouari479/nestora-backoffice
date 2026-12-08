@@ -48,7 +48,7 @@ export default async function LandlordsPage({ searchParams }: PageProps<"/landlo
         <div>
           <p className="eyebrow">Offre</p>
           <h2>Clients</h2>
-          <p>Les propriétaires qui confient leurs logements à Nestora. Retrouvez leurs informations, leur type de gestion et les accès à leurs dossiers.</p>
+          <p>Les propriétaires qui confient leurs logements à AlmaDwell. Retrouvez leurs informations, leur type de gestion et les accès à leurs dossiers.</p>
         </div>
         {canManage && <div className="page-actions"><Link href="/landlords/new" className="button-dark"><Plus size={16} aria-hidden="true" />Nouveau client</Link></div>}
       </div>

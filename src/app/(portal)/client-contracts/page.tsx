@@ -19,7 +19,7 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-// Every contract between a client and Nestora, and the active clients still without a contract in force.
+// Every contract between a client and AlmaDwell, and the active clients still without a contract in force.
 export default async function ClientContractsPage({ searchParams }: PageProps<"/client-contracts">) {
   const staff = await requireStaff("client-contracts");
   const query = await searchParams;
@@ -59,7 +59,7 @@ export default async function ClientContractsPage({ searchParams }: PageProps<"/
         <div>
           <p className="eyebrow">Contrats & finances</p>
           <h2>Contrats clients</h2>
-          <p>Accords commerciaux entre Nestora et ses propriétaires : mandat, taux convenu, dates, signatures et documents.</p>
+          <p>Accords commerciaux entre AlmaDwell et ses propriétaires : mandat, taux convenu, dates, signatures et documents.</p>
         </div>
         {canManage && clients.length > 0 && (
           <ClientContractDialog variant="create" clients={clients} markupPct={markupPct} clientPct={clientPct} today={today} label={<><Plus size={16} aria-hidden="true" />Nouveau contrat</>} buttonClass="button-dark" />
@@ -110,7 +110,7 @@ export default async function ClientContractsPage({ searchParams }: PageProps<"/
               </label>
               <Select name="mode" defaultValue={mode} aria-label="Type de gestion">
                 <option value="all">Tous les types</option>
-                <option value="delegated">Mandat Nestora</option>
+                <option value="delegated">Mandat AlmaDwell</option>
                 <option value="direct">Client responsable</option>
               </Select>
               <Select name="status" defaultValue={status} aria-label="Statut">
@@ -127,7 +127,7 @@ export default async function ClientContractsPage({ searchParams }: PageProps<"/
           <TablePanel title="Contrats" hint="Un seul contrat en vigueur par client : en activer un termine le précédent." count={contracts.length}
             empty={q || status !== "all" || mode !== "all" ? "Aucun contrat ne correspond à ces filtres." : "Aucun contrat client pour le moment."}>
             <table className="data-table">
-              <thead><tr><th>Référence</th><th>Client</th><th>Type</th><th>Part Nestora</th><th>Prise d’effet</th><th>Signé le</th><th>Document</th><th>Statut</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Référence</th><th>Client</th><th>Type</th><th>Part AlmaDwell</th><th>Prise d’effet</th><th>Signé le</th><th>Document</th><th>Statut</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {contracts.map((contract) => (
                   <tr key={contract.id}>

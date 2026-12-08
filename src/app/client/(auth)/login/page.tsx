@@ -11,7 +11,7 @@ export default async function ClientLoginPage() {
     <div className="auth-card">
       <p className="eyebrow">Espace client</p>
       <h1>Connexion</h1>
-      <p className="auth-lead">Connecte-toi avec l’e-mail et le mot de passe que Nestora t’a communiqués. Mot de passe oublié ? Contacte ton conseiller Nestora.</p>
+      <p className="auth-lead">Connecte-toi avec l’e-mail et le mot de passe qu’AlmaDwell t’a communiqués. Mot de passe oublié ? Contacte ton conseiller AlmaDwell.</p>
       <ClientLoginForm />
     </div>
   );

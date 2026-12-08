@@ -68,7 +68,7 @@ export const REFERRAL_STATUS: Record<ReferralStatus, { label: string; tone: Tone
 export const ACCOUNT_TYPES: Record<WalletAccount["type"], string> = {
   student: "Étudiant",
   landlord: "Client propriétaire",
-  staff: "Équipe Nestora",
+  staff: "Équipe AlmaDwell",
 };
 
 export const PAYMENT_REVIEW: Record<string, { label: string; tone: Tone }> = {

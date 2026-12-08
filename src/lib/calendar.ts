@@ -4,7 +4,7 @@ import {
   type CalendarCell, type CalendarKind, type CalendarRule, type CalendarWeek, type PaintKind,
 } from "@/lib/calendar-shared";
 
-// Availability calendars (8:00 → 19:00, one-hour slots). landlordId = null → the Nestora calendar.
+// Availability calendars (8:00 → 19:00, one-hour slots). landlordId = null → the AlmaDwell calendar.
 // Callers check permissions first (requirePermission / requireLandlord): this module uses the
 // service role, the tables have no RLS policy. Precedence mirrors calendar_cell_kind() in SQL.
 

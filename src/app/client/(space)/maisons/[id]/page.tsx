@@ -131,7 +131,7 @@ export default async function ClientHousePage({ params }: PageProps<"/client/mai
           </section>
 
           <section className="panel">
-            <div className="panel-header"><div><h3>Vérifications Nestora</h3></div></div>
+            <div className="panel-header"><div><h3>Vérifications AlmaDwell</h3></div></div>
             <ul className="house-checks">
               {checks.map((check) => (
                 <li key={check.label} className={check.ok ? "is-ok" : undefined}>{check.ok ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}{check.label}</li>
