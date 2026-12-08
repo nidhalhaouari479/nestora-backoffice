@@ -1,16 +1,26 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Select } from "@/components/admin/Select";
 import Link from "next/link";
 import type { Faculty } from "@/lib/catalog-shared";
 import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { saveFacultyAction } from "./actions";
 
-export function FacultyForm({ faculty }: { faculty?: Faculty }) {
+export type FacultyOrderItem = { id: string; label: string };
+
+// `order`: every faculty in its current display order (the one being edited included).
+export function FacultyForm({ faculty, order }: { faculty?: Faculty; order: FacultyOrderItem[] }) {
   const [state, action] = useActionState(saveFacultyAction, undefined);
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
   const [partner, setPartner] = useState(v.checked("is_partner", faculty?.is_partner ?? false));
+  const others = order.filter((item) => item.id !== faculty?.id);
+  const savedIndex = faculty ? order.findIndex((item) => item.id === faculty.id) : -1;
+  const [position, setPosition] = useState(v.text("position", savedIndex >= 0 ? savedIndex + 1 : others.length + 1));
+  const [label, setLabel] = useState(v.text("short_name", faculty?.short_name ?? faculty?.name));
+  const index = Math.min(Math.max(Number(position) - 1, 0), others.length);
+  const preview = [...others.slice(0, index), { id: "", label: label || (faculty ? faculty.name : "Nouvelle faculté") }, ...others.slice(index)];
 
   return (
     <form action={action} className="panel form-panel" noValidate>
@@ -24,7 +34,8 @@ export function FacultyForm({ faculty }: { faculty?: Faculty }) {
           <input id="name" name="name" defaultValue={v.text("name", faculty?.name)} placeholder="Faculté des Sciences de Tunis" required />
         </Field>
         <Field label="Nom court *" name="short_name" error={errors.short_name} hint="Affiché aux étudiants : « près de FST »">
-          <input id="short_name" name="short_name" defaultValue={v.text("short_name", faculty?.short_name)} placeholder="FST" required />
+          <input id="short_name" name="short_name" defaultValue={v.text("short_name", faculty?.short_name)} placeholder="FST" required
+            onChange={(event) => setLabel(event.target.value.trim())} />
         </Field>
         <Field label="Ville" name="city">
           <input id="city" name="city" defaultValue={v.text("city", faculty?.city ?? "Tunis")} />
@@ -61,9 +72,31 @@ export function FacultyForm({ faculty }: { faculty?: Faculty }) {
         <Field label={faculty?.image_url ? "Remplacer la photo" : "Photo"} name="image" error={errors.image} hint="JPG, PNG ou WebP, 3 Mo maximum">
           <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" />
         </Field>
-        <Field label="Ordre d’affichage" name="sort_order">
-          <input id="sort_order" name="sort_order" type="number" min={0} defaultValue={v.text("sort_order", faculty?.sort_order ?? 0)} />
+      </div>
+
+      <h3 className="form-section-title">Ordre d’affichage</h3>
+      <div className="form-grid">
+        <Field label="Position dans l’application" name="position" hint="Les facultés à partir de cette position descendent d’un rang.">
+          <Select id="position" name="position" value={String(index + 1)} onChange={(event) => setPosition(event.target.value)}>
+            {preview.map((_, slot) => (
+              <option key={slot} value={String(slot + 1)}>
+                {slot === 0 ? "1 · En premier" : slot === others.length ? `${slot + 1} · En dernier` : `${slot + 1} · Après ${others[slot - 1].label}`}
+              </option>
+            ))}
+          </Select>
         </Field>
+        <div className="form-field">
+          <span className="field-label-text">Aperçu de l’ordre</span>
+          <ol className="order-preview" aria-label="Aperçu de l’ordre d’affichage">
+            {preview.map((item, slot) => (
+              <li key={item.id || "current"} className={item.id ? undefined : "is-current"}>
+                <span className="order-preview-rank">{slot + 1}</span>
+                <span className="order-preview-name">{item.label}</span>
+                {!item.id && <span className="order-preview-tag">{faculty ? "Cette faculté" : "Nouvelle"}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
 
       <div className="form-footer">

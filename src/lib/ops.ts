@@ -113,27 +113,64 @@ export async function getWorkspace(userId: string) {
   };
 }
 
-// Documents waiting for a decision (migration 202611250003); null when unavailable.
-async function countPendingVerifications(permissions: string[]) {
-  if (!permissions.includes("verifications.manage")) return null;
-  const supabase = await createSupabaseServerClient();
-  const { count, error } = await supabase.from("student_verifications").select("id", { count: "exact", head: true }).eq("status", "pending");
-  return error ? null : count ?? 0;
-}
 
-export async function getNavCounts(permissions: string[]) {
-  const verifications_pending = await countPendingVerifications(permissions);
-  if (!permissions.includes("command_center.view")) return { open_tasks: null, payments_to_verify: null, verifications_pending, urgent: 0 };
+// ---------------------------------------------------------------------------
+// Sidebar badges (red circles): what is waiting for the team in each section.
+// Each count runs with the staff member's own rights (RLS); null = no badge (no right, or table missing).
+// ---------------------------------------------------------------------------
+
+export type NavCounts = {
+  open_tasks: number | null; my_tasks: number | null; payments_to_verify: number | null; verifications_pending: number | null;
+  client_requests_open: number | null; landlords_to_verify: number | null; draft_listings: number | null; new_students: number | null;
+  visits_to_confirm: number | null; active_holds: number | null; cases_need_action: number | null; draft_client_contracts: number | null;
+  open_finance_cases: number | null; urgent: number;
+};
+
+// Last visit of the Étudiants page (cookie set by proxy.ts). Without it: students of the last 7 days.
+export const STUDENTS_SEEN_COOKIE = "nestora_seen_students";
+
+type CountQuery = ReturnType<Awaited<ReturnType<typeof createSupabaseServerClient>>["from"]>;
+
+export async function getNavCounts(permissions: string[], userId: string, studentsSeenAt?: string | null): Promise<NavCounts> {
   const supabase = await createSupabaseServerClient();
-  const [{ data }, urgent] = await Promise.all([
-    supabase.rpc("ops_command_center_stats"),
-    supabase.from("ops_tasks").select("id", { count: "exact", head: true }).is("completed_at", null).lt("due_at", new Date(Date.now() + 3_600_000).toISOString()),
+  const can = (permission: string) => permissions.includes(permission);
+  const count = async (allowed: boolean, table: string, filter: (query: ReturnType<CountQuery["select"]>) => PromiseLike<{ count: number | null; error: unknown }>) => {
+    if (!allowed) return null;
+    const { count: value, error } = await filter(supabase.from(table).select("id", { count: "exact", head: true }));
+    return error ? null : value ?? 0;
+  };
+  const since = studentsSeenAt && !Number.isNaN(Date.parse(studentsSeenAt)) ? studentsSeenAt : new Date(Date.now() - 7 * 86_400_000).toISOString();
+
+  const commandCenter = can("command_center.view");
+  // Every count in a single parallel batch (one round trip instead of two).
+  const [
+    verifications_pending, client_requests_open, landlords_to_verify, draft_listings, visits_to_confirm, active_holds,
+    cases_need_action, draft_client_contracts, open_finance_cases, my_tasks, new_students, stats, urgent,
+  ] = await Promise.all([
+    count(can("verifications.manage"), "student_verifications", (q) => q.eq("status", "pending")),
+    count(can("properties.view"), "listing_change_requests", (q) => q.eq("status", "open")),
+    count(can("landlords.view"), "landlords", (q) => q.eq("is_active", true).eq("verification_status", "pending")),
+    count(can("properties.view"), "listings", (q) => q.eq("status", "draft")),
+    count(can("visits.view"), "visit_requests", (q) => q.in("status", ["requested", "slot_confirmation"])),
+    count(can("holds.view"), "holds", (q) => q.eq("status", "active").gt("expires_at", new Date().toISOString())),
+    count(can("landlords.view"), "rental_cases", (q) => q.eq("needs_action", true).not("status", "in", "(closed,cancelled)")),
+    count(can("landlords.view"), "landlord_contracts", (q) => q.eq("status", "draft")),
+    count(can("payments.view"), "finance_cases", (q) => q.in("status", ["review", "pending", "approved"])),
+    count(can("workspace.view"), "ops_tasks", (q) => q.eq("assignee_id", userId).is("completed_at", null)),
+    // student_profiles has no "id" column: count on user_id.
+    can("students.view")
+      ? supabase.from("student_profiles").select("user_id", { count: "exact", head: true }).gt("created_at", since)
+        .then(({ count: value, error }) => (error ? null : value ?? 0))
+      : Promise.resolve(null),
+    commandCenter ? supabase.rpc("ops_command_center_stats").then(({ data }) => data as CommandCenterStats | null) : Promise.resolve(null),
+    count(commandCenter, "ops_tasks", (q) => q.is("completed_at", null).lt("due_at", new Date(Date.now() + 3_600_000).toISOString())),
   ]);
-  const stats = data as CommandCenterStats | null;
+
   return {
-    open_tasks: stats?.open_tasks ?? null,
-    payments_to_verify: permissions.includes("payments.view") ? stats?.payments_to_verify ?? null : null,
-    verifications_pending,
-    urgent: urgent.count ?? 0,
+    my_tasks, verifications_pending, client_requests_open, landlords_to_verify, draft_listings, new_students,
+    visits_to_confirm, active_holds, cases_need_action, draft_client_contracts, open_finance_cases,
+    open_tasks: commandCenter ? stats?.open_tasks ?? null : null,
+    payments_to_verify: commandCenter && can("payments.view") ? stats?.payments_to_verify ?? null : null,
+    urgent: urgent ?? 0,
   };
 }

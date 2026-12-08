@@ -40,7 +40,8 @@ function ClientContractFields({ state, variant, clients, contract, defaultClient
       {contract && <input type="hidden" name="id" value={contract.id} />}
       {variant === "activate" && <input type="hidden" name="status" value="active" />}
       <FieldBox label="Client *" htmlFor="landlord_id" error={errors.landlord_id} hint="Le type de gestion est défini dans la fiche client." wide>
-        <Select id="landlord_id" name="landlord_id" value={clientId} onChange={(event) => setClientId(event.target.value)} disabled={Boolean(contract)} required>
+        <Select id="landlord_id" name="landlord_id" value={clientId} onChange={(event) => setClientId(event.target.value)} disabled={Boolean(contract)} required
+          searchable searchPlaceholder="Rechercher un client : nom, référence">
           <option value="" disabled>Choisir le client…</option>
           {clients.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.reference}</option>)}
         </Select>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { type ReactNode, useActionState, useState } from "react";
+import type { ActionState } from "@/lib/forms";
+import { ActionDialog } from "@/components/admin/ActionDialog";
 import { Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, LANDLORD_MODES, type LandlordMode } from "@/lib/landlord-shared";
 import { markedUpPrice, clientNetPrice } from "@/lib/catalog-shared";
@@ -87,8 +89,32 @@ export type LeaseCase = { id: string; reference: string; student_name: string; l
 
 // New lease with a student. Linking a rental case fills in the student and the house.
 // Without landlordId (page « Contrats étudiants »), the client is the owner of the chosen house.
-export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct, clientPct, returnTo }: { landlordId?: string; mode?: LandlordMode; houses: LeaseHouse[]; cases: LeaseCase[]; today: string; markupPct: number; clientPct: number; returnTo?: string }) {
+type LeaseProps = { landlordId?: string; mode?: LandlordMode; houses: LeaseHouse[]; cases: LeaseCase[]; today: string; markupPct: number; clientPct: number; returnTo?: string };
+
+// Panel form (fiche client → Contrats).
+export function NewLeaseForm(props: LeaseProps) {
   const [state, action] = useActionState(createLeaseContractAction, undefined);
+  return (
+    <form id="nouveau-contrat-etudiant" action={action} className="panel form-panel" noValidate>
+      <h3 className="form-section-title">Nouveau contrat avec un étudiant</h3>
+      <FormError state={state} />
+      <LeaseFields {...props} state={state} />
+      {props.houses.length > 0 && <div className="form-actions"><SubmitButton>Créer le contrat étudiant</SubmitButton></div>}
+    </form>
+  );
+}
+
+// Popup (page « Contrats étudiants »).
+export function NewLeaseDialog({ label, buttonClass = "button-dark", ...props }: LeaseProps & { label: ReactNode; buttonClass?: string }) {
+  return (
+    <ActionDialog label={label} buttonClass={buttonClass} title="Nouveau contrat étudiant" description="Bail entre un étudiant et le client propriétaire de la maison"
+      action={createLeaseContractAction} submitLabel="Créer le contrat" submitDisabled={props.houses.length === 0} wide>
+      {(state) => <LeaseFields {...props} state={state} compact />}
+    </ActionDialog>
+  );
+}
+
+function LeaseFields({ landlordId, mode, houses, cases, today, markupPct, clientPct, returnTo, state, compact = false }: LeaseProps & { state: ActionState; compact?: boolean }) {
   const errors = state?.fieldErrors ?? {};
   const v = useValues(state);
   const [listingId, setListingId] = useState(v.text("listing_id", houses[0]?.id ?? ""));
@@ -98,12 +124,10 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
   const info = LANDLORD_MODES[mode ?? house?.mode ?? "delegated"];
 
   return (
-    <form id="nouveau-contrat-etudiant" action={action} className="panel form-panel" noValidate>
+    <>
       {landlordId && <input type="hidden" name="landlord_id" value={landlordId} />}
       {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
-      <h3 className="form-section-title">Nouveau contrat avec un étudiant</h3>
-      <FormError state={state} />
-      <p className="field-hint">
+      <p className="field-hint lease-intro">
         {!landlordId && house?.client && <>Client : <b>{house.client}</b> · {info.label}. </>}
         {info.signer}. {info.rentFlow}
       </p>
@@ -111,13 +135,14 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
         <>
           <div className="form-grid">
             <Field label="Dossier de location (optionnel)" name="rental_case_id" error={errors.rental_case_id} hint="Lie le bail au compte de l’étudiant : le client « responsable » voit alors toutes ses coordonnées.">
-              <Select id="rental_case_id" name="rental_case_id" value={caseId} onChange={(event) => setCaseId(event.target.value)}>
+              <Select id="rental_case_id" name="rental_case_id" value={caseId} onChange={(event) => setCaseId(event.target.value)} searchable searchPlaceholder="Rechercher : référence, étudiant">
                 <option value="">Aucun : saisie manuelle</option>
                 {cases.map((item) => <option key={item.id} value={item.id}>{item.reference} · {item.student_name}</option>)}
               </Select>
             </Field>
-            <Field label="Maison *" name="listing_id" error={errors.listing_id}>
-              <Select id="listing_id" name="listing_id" value={linked?.listing_id ?? listingId} disabled={Boolean(linked?.listing_id)} onChange={(event) => setListingId(event.target.value)}>
+            <Field label="Maison *" name="listing_id" error={errors.listing_id}
+              hint={linked?.listing_id ? `Reprise automatiquement du dossier ${linked.reference}. Choisis « Aucun » pour changer de maison.` : undefined}>
+              <Select id="listing_id" name="listing_id" value={linked?.listing_id ?? listingId} disabled={Boolean(linked?.listing_id)} onChange={(event) => setListingId(event.target.value)} searchable searchPlaceholder="Rechercher une maison ou un client">
                 {houses.map((item) => <option key={item.id} value={item.id}>{item.client ? `${item.title} · ${item.client}` : item.title}</option>)}
               </Select>
               {linked?.listing_id && <input type="hidden" name="listing_id" value={linked.listing_id} />}
@@ -129,7 +154,7 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
               <input id="student_phone" name="student_phone" type="tel" defaultValue={v.text("student_phone")} placeholder="+216 22 111 222" />
             </Field>
           </div>
-          <div className="form-grid four">
+          <div className={compact ? "form-grid three" : "form-grid four"}>
             <RentFields key={house?.id} initial={v.text("owner_rent_tnd", house?.base_price_tnd ?? house?.price_tnd)} markupPct={markupPct} clientPct={clientPct} error={errors.owner_rent_tnd} />
             <Field label="Caution (TND)" name="deposit_tnd" error={errors.deposit_tnd}>
               <input id="deposit_tnd" name="deposit_tnd" type="number" min={0} step={1} defaultValue={v.text("deposit_tnd", 0)} />
@@ -146,16 +171,28 @@ export function NewLeaseForm({ landlordId, mode, houses, cases, today, markupPct
             <Field label="Signé le" name="signed_on" error={errors.signed_on}>
               <input id="signed_on" name="signed_on" type="date" defaultValue={v.text("signed_on")} />
             </Field>
-            <Field label="Contrat signé (PDF ou photo)" name="document" error={errors.document} hint="Obligatoire pour « En vigueur ». 10 Mo max.">
-              <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" />
-            </Field>
-            <Field label="Notes" name="notes">
-              <input id="notes" name="notes" defaultValue={v.text("notes")} />
+            {!compact && (
+              <Field label="Contrat signé (PDF ou photo)" name="document" error={errors.document} hint="Obligatoire pour « En vigueur ». 10 Mo max.">
+                <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" />
+              </Field>
+            )}
+          </div>
+          {compact && (
+            <div className="form-grid">
+              <Field label="Contrat signé (PDF ou photo)" name="document" error={errors.document} hint="Obligatoire pour « En vigueur ». PDF, JPG ou PNG · 10 Mo max." wide>
+                <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" />
+              </Field>
+            </div>
+          )}
+          <div className="form-grid">
+            <Field label="Notes (facultatives)" name="notes" wide={compact}>
+              {compact
+                ? <textarea id="notes" name="notes" rows={2} defaultValue={v.text("notes")} placeholder="Conditions particulières…" />
+                : <input id="notes" name="notes" defaultValue={v.text("notes")} />}
             </Field>
           </div>
-          <div className="form-actions"><SubmitButton>Créer le contrat étudiant</SubmitButton></div>
         </>
       )}
-    </form>
+    </>
   );
 }

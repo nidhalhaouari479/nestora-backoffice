@@ -4,7 +4,7 @@ import { requestInfo } from "./request-info";
 export type AuditAction =
   | "login_failed" | "login_password_ok" | "login_blocked_not_staff" | "two_factor_sent" | "two_factor_failed"
   | "two_factor_locked" | "login_success" | "session_expired" | "logout" | "access_denied"
-  | "landlord_created" | "landlord_updated" | "faculty_created" | "faculty_updated" | "listing_created" | "listing_updated"
+  | "landlord_created" | "landlord_updated" | "faculty_created" | "faculty_updated" | "faculties_reordered" | "client_house_status_changed" | "client_change_requested" | "client_request_handled" | "listing_created" | "listing_updated"
   | "feature_created" | "feature_updated" | "feature_deleted" | "visit_confirmed" | "visit_cancelled" | "visit_completed" | "settings_updated"
   | "calendar_updated" | "client_login_failed" | "client_login_success" | "client_calendar_updated"
   | "landlord_contract_saved" | "lease_contract_saved" | "landlord_statements_generated" | "landlord_statement_updated"

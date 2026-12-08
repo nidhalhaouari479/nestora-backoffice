@@ -14,6 +14,8 @@ export const LISTING_STATUSES = [
   { value: "draft", label: "Brouillon", tone: "neutral" },
   { value: "published", label: "Publiée", tone: "success" },
   { value: "rented", label: "Louée", tone: "info" },
+  // Set by the client from their portal, or by the team (migration 202612070001).
+  { value: "unavailable", label: "Non disponible", tone: "warning" },
   { value: "archived", label: "Archivée", tone: "warning" },
 ] as const;
 

@@ -2,7 +2,7 @@
 
 import { Children, isValidElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 
 // Drop-in replacement for <select> with the Nestora look (the native dropdown list depends on the OS).
 // Same usage: <Select name value|defaultValue onChange><option value="…">…</option></Select>.
@@ -23,8 +23,15 @@ type Props = {
   "aria-label"?: string;
   // Submits the surrounding form as soon as a value is chosen (filters).
   autoSubmit?: boolean;
+  // Adds a search field at the top of the list (long lists: clients, houses…).
+  searchable?: boolean;
+  searchPlaceholder?: string;
   children?: ReactNode;
 };
+
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
 
 function textOf(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === "boolean") return "";
@@ -48,17 +55,23 @@ function readOptions(children: ReactNode): Option[] {
   return options;
 }
 
-export function Select({ id, name, value, defaultValue, onChange, disabled, required, className, autoSubmit, children, ...rest }: Props) {
-  const options = readOptions(children);
-  const firstEnabled = options.find((option) => !option.disabled)?.value ?? "";
+export function Select({ id, name, value, defaultValue, onChange, disabled, required, className, autoSubmit, searchable, searchPlaceholder = "Rechercher…", children, ...rest }: Props) {
+  const allOptions = readOptions(children);
+  const [query, setQuery] = useState("");
+  const term = searchable ? normalize(query.trim()) : "";
+  // While searching, only matching options are listed (and navigated with the keyboard).
+  const options = term ? allOptions.filter((option) => option.value !== "" && normalize(option.label).includes(term)) : allOptions;
+  const firstEnabled = allOptions.find((option) => !option.disabled)?.value ?? "";
   const [inner, setInner] = useState(defaultValue ?? firstEnabled);
   const current = value ?? inner;
-  const selected = options.find((option) => option.value === current) ?? (value === undefined && defaultValue === undefined ? options[0] : undefined);
+  const selected = allOptions.find((option) => option.value === current) ?? (value === undefined && defaultValue === undefined ? allOptions[0] : undefined);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [place, setPlace] = useState<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
   function choose(option: Option) {
@@ -66,6 +79,7 @@ export function Select({ id, name, value, defaultValue, onChange, disabled, requ
     if (value === undefined) setInner(option.value);
     onChange?.({ target: { value: option.value, name } });
     setOpen(false);
+    setQuery("");
     triggerRef.current?.focus();
     if (autoSubmit) {
       const form = triggerRef.current?.closest("form");
@@ -84,19 +98,24 @@ export function Select({ id, name, value, defaultValue, onChange, disabled, requ
     setPlace({
       left: rect.left, width: Math.max(rect.width, 180),
       ...(up ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
-      maxHeight: Math.min(300, up ? above : below),
+      maxHeight: Math.min(searchable ? 360 : 300, up ? above : below),
     });
-  }, [open]);
+  }, [open, searchable]);
+
+  useEffect(() => {
+    if (open && searchable && place) searchRef.current?.focus();
+  }, [open, searchable, place]);
 
   useEffect(() => {
     if (!open) return;
     listRef.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: "nearest" });
     const close = (event: Event) => {
       const target = event.target as Node;
-      if (listRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       setOpen(false);
+      setQuery("");
     };
-    const onScroll = (event: Event) => { if (!listRef.current?.contains(event.target as Node)) setOpen(false); };
+    const onScroll = (event: Event) => { if (!popRef.current?.contains(event.target as Node)) { setOpen(false); setQuery(""); } };
     document.addEventListener("mousedown", close);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onScroll);
@@ -135,9 +154,17 @@ export function Select({ id, name, value, defaultValue, onChange, disabled, requ
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       setOpen(false);
+      setQuery("");
+      triggerRef.current?.focus();
     } else if (event.key === "Tab") {
       setOpen(false);
-    } else if (event.key.length === 1 && /\S/.test(event.key)) {
+      setQuery("");
+    } else if (searchable && !open && event.key.length === 1 && /\S/.test(event.key)) {
+      // Typing on the closed field starts a search.
+      event.preventDefault();
+      setQuery(event.key);
+      openList();
+    } else if (!searchable && event.key.length === 1 && /\S/.test(event.key)) {
       // Type-ahead: jump to the first option starting with the letter.
       const letter = event.key.toLowerCase();
       const index = options.findIndex((option, i) => i > (open ? active : -1) && !option.disabled && option.label.toLowerCase().startsWith(letter));
@@ -171,8 +198,22 @@ export function Select({ id, name, value, defaultValue, onChange, disabled, requ
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && place && createPortal(
-        <ul ref={listRef} id={listId} role="listbox" className="nice-select-list"
+        <div ref={popRef} className={`nice-select-pop${searchable ? " is-searchable" : ""}`}
           style={{ left: place.left, width: place.width, top: place.top, bottom: place.bottom, maxHeight: place.maxHeight }}>
+        {searchable && (
+          <label className="nice-select-search">
+            <Search size={14} aria-hidden="true" />
+            <span className="sr-only">{searchPlaceholder}</span>
+            <input ref={searchRef} value={query} placeholder={searchPlaceholder} autoComplete="off"
+              role="searchbox" aria-controls={listId}
+              onChange={(event) => { setQuery(event.target.value); setActive(0); }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === "Escape" || event.key === "Tab") onKeyDown(event);
+              }} />
+          </label>
+        )}
+        <ul ref={listRef} id={listId} role="listbox" className="nice-select-list">
+          {options.length === 0 && <li className="nice-select-empty" role="presentation">Aucun résultat</li>}
           {options.map((option, index) => (
             <li key={`${option.value}-${index}`} role="option" aria-selected={option.value === current} aria-disabled={option.disabled || undefined}
               className={`${index === active ? "is-active" : ""} ${option.disabled ? "is-disabled" : ""}`}
@@ -181,7 +222,8 @@ export function Select({ id, name, value, defaultValue, onChange, disabled, requ
               {option.value === current && <Check size={15} aria-hidden="true" />}
             </li>
           ))}
-        </ul>,
+        </ul>
+        </div>,
         document.body,
       )}
     </span>

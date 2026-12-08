@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
-import { getFaculty } from "@/lib/catalog";
+import { getFaculty, listFaculties } from "@/lib/catalog";
 import { FacultyForm } from "../FacultyForm";
 
 export const metadata: Metadata = { title: "Modifier la faculté" };
 
 export default async function EditFacultyPage({ params }: PageProps<"/universities/[id]">) {
   await requirePermission("universities.manage", "universities");
-  const faculty = await getFaculty((await params).id);
+  const { id } = await params;
+  const [faculty, all] = await Promise.all([getFaculty(id), listFaculties()]);
   if (!faculty) notFound();
+  const order = all.map((item) => ({ id: item.id, label: item.short_name || item.name }));
 
   return (
     <div className="page">
@@ -20,7 +22,7 @@ export default async function EditFacultyPage({ params }: PageProps<"/universiti
           <p>{faculty.name}</p>
         </div>
       </div>
-      <FacultyForm faculty={faculty} />
+      <FacultyForm faculty={faculty} order={order} />
     </div>
   );
 }

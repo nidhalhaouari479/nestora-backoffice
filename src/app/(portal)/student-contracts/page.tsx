@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { KeyRound, Search } from "lucide-react";
+import { FileText, KeyRound, Plus, Search } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getClientCommissionPct, getListingMarkupPct } from "@/lib/catalog";
 import { todayInTunis } from "@/lib/calendar";
-import { loadLandlordRecords, studentContacts } from "@/lib/landlord-records";
-import { loadMoveIns } from "@/lib/move-in";
-import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, money, type LandlordMode } from "@/lib/landlord-shared";
-import { LeasesTable, TablePanel } from "@/components/landlord/Records";
-import { ContractActions, ContractErrorNotice } from "@/components/landlord/TeamActions";
+import { loadLandlordRecords } from "@/lib/landlord-records";
+import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, money, periodLabel, type LandlordMode } from "@/lib/landlord-shared";
+import { ModePill, Pill, TablePanel } from "@/components/landlord/Records";
+import { ContractErrorNotice } from "@/components/landlord/TeamActions";
 import { Flash } from "@/components/admin/Flash";
 import { Select } from "@/components/admin/Select";
-import { NewLeaseForm, type LeaseCase, type LeaseHouse } from "../landlords/[id]/contracts/ContractForms";
+import { NewLeaseDialog, type LeaseCase, type LeaseHouse } from "../landlords/[id]/contracts/ContractForms";
 
 export const metadata: Metadata = { title: "Contrats étudiants" };
 
@@ -30,12 +29,12 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
   const canManage = staff.permissions.includes("landlords.manage");
 
   const supabase = await createSupabaseServerClient();
-  const [records, housesResult, landlordsResult, markupPct, { moveIns }] = await Promise.all([
+  const [records, housesResult, landlordsResult, markupPct, clientPct] = await Promise.all([
     loadLandlordRecords(supabase, null),
     canManage ? supabase.from("listings").select("*").not("landlord_id", "is", null).order("title") : Promise.resolve({ data: [] }),
     canManage ? supabase.from("landlords").select("id, full_name, management_mode, is_active") : Promise.resolve({ data: [] }),
     getListingMarkupPct(),
-    loadMoveIns(supabase),
+    getClientCommissionPct(),
   ]);
   // New lease: the team picks the house, its client follows. Only houses of active clients.
   const clients = new Map(((landlordsResult.data ?? []) as { id: string; full_name: string; management_mode: LandlordMode | null; is_active: boolean }[])
@@ -55,9 +54,7 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
     (status === "all" || lease.status === status)
     && (mode === "all" || lease.collected_by === mode)
     && (!term || normalize(`${lease.reference} ${lease.student_name} ${lease.student_phone} ${lease.listing_title} ${lease.landlord_name}`).includes(term)));
-  const contacts = await studentContacts(leases.map((lease) => lease.student_id ?? ""), "direct");
   const active = records.leases.filter((lease) => lease.status === "active");
-  const returnTo = `/student-contracts?${new URLSearchParams({ q, status, mode }).toString()}`;
 
   const kpis = [
     { tone: "green", label: "En vigueur", value: active.length, hint: `${money(active.reduce((sum, lease) => sum + lease.monthly_rent_tnd, 0))} de loyers / mois` },
@@ -76,7 +73,10 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
         </div>
         <div className="page-actions">
           <Link href="/student-contracts/move-in" className="button-outline"><KeyRound size={16} aria-hidden="true" />Contrat & emménagement</Link>
-          {canManage && <a href="#nouveau-contrat-etudiant" className="button-dark">Nouveau contrat</a>}
+          {canManage && (
+            <NewLeaseDialog houses={houses} cases={cases} today={todayInTunis()} markupPct={markupPct} clientPct={clientPct} returnTo="/student-contracts"
+              label={<><Plus size={16} aria-hidden="true" />Nouveau contrat</>} />
+          )}
         </div>
       </div>
       <Flash saved={query.saved} />
@@ -107,17 +107,27 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
         </form>
       </section>
 
-      <TablePanel title="Contrats" hint="Coordonnées complètes des étudiants (vue équipe)." count={leases.length}
+      <TablePanel title="Contrats" hint="Ouvre un contrat pour changer son statut, joindre le document signé ou suivre l’emménagement." count={leases.length}
         empty={q || status !== "all" || mode !== "all" ? "Aucun contrat ne correspond à ces filtres." : "Aucun contrat étudiant pour le moment."}>
-        <LeasesTable leases={leases} contacts={contacts} showClient
-          action={(lease) => (
-            <span className="contract-actions">
-              {(lease.status === "draft" || moveIns.has(lease.id)) && <Link href={`/student-contracts/move-in?id=${lease.id}`} className="button-outline">Emménagement</Link>}
-              {canManage && <ContractActions kind="lease" landlordId={lease.landlord_id} id={lease.id} status={lease.status} returnTo={returnTo} hasDocument={Boolean(lease.document_url)} />}
-            </span>
-          )} />
+        <table className="data-table">
+          <thead><tr><th>Référence</th><th>Étudiant</th><th>Maison</th><th>Client</th><th>Loyer étudiant</th><th>Période</th><th>Document</th><th>Statut</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            {leases.map((lease) => (
+              <tr key={lease.id}>
+                <td className="mono"><Link href={`/student-contracts/${lease.id}`} className="text-link">{lease.reference}</Link></td>
+                <td><strong>{lease.student_name}</strong><small>{lease.student_phone}</small></td>
+                <td>{lease.listing_title}</td>
+                <td><strong>{lease.landlord_name ?? "Client"}</strong><ModePill mode={lease.collected_by} /></td>
+                <td className="nowrap">{money(lease.monthly_rent_tnd)}<small>/ mois</small></td>
+                <td className="nowrap">{periodLabel(lease.start_date, lease.end_date)}</td>
+                <td>{lease.document_url ? <span className="pill pill-neutral"><FileText size={12} aria-hidden="true" />PDF / pièce</span> : <span className="muted">Aucun</span>}</td>
+                <td><Pill status={CONTRACT_STATUS[lease.status]} /></td>
+                <td className="table-actions"><Link href={`/student-contracts/${lease.id}`} className="button-outline">Voir le contrat</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </TablePanel>
-      {canManage && <NewLeaseForm houses={houses} cases={cases} today={todayInTunis()} markupPct={markupPct} clientPct={await getClientCommissionPct()} returnTo="/student-contracts" />}
     </div>
   );
 }

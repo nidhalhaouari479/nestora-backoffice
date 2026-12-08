@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { audit } from "@/lib/auth/audit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { PROOFS_BUCKET, proofFile, uploadProof, validateProof } from "@/lib/finance";
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -72,4 +74,56 @@ export async function chooseVisitSlotAction(formData: FormData): Promise<{ ok: t
   revalidatePath("/visits");
   revalidatePath("/planning");
   return { ok: true, message: "Visite confirmée. Elle apparaît en vert dans les calendriers." };
+}
+
+export type VisitOutcomeResult = { ok: true; message: string } | { ok: false; error: string; field?: "amount" | "file" | "note" };
+
+const OUTCOMES = ["declined", "thinking", "booked"] as const;
+
+// "Visite effectuée" popup: the student eliminates the house, takes time to think, or confirms the rental
+// (booking amount required, receipt optional). Note optional in all three cases.
+export async function completeVisitOutcomeAction(formData: FormData): Promise<VisitOutcomeResult> {
+  const staff = await requirePermission("visits.view", "visits");
+  const id = text(formData, "id");
+  const outcome = text(formData, "outcome") as (typeof OUTCOMES)[number];
+  const note = text(formData, "note");
+  if (!OUTCOMES.includes(outcome)) return { ok: false, error: "Choisis le résultat de la visite." };
+  if (note.length > 1000) return { ok: false, error: "La note est trop longue (1 000 caractères maximum).", field: "note" };
+
+  let amount: number | null = null;
+  let proofPath: string | null = null;
+  if (outcome === "booked") {
+    amount = Number(text(formData, "amount").replace(",", "."));
+    if (!Number.isInteger(amount) || amount <= 0) return { ok: false, error: "Indique le montant de la réservation (nombre entier de TND).", field: "amount" };
+    const file = proofFile(formData, "receipt");
+    if (file) {
+      const fileError = validateProof(file);
+      if (fileError) return { ok: false, error: fileError, field: "file" };
+      try {
+        proofPath = await uploadProof("booking", id, file);
+      } catch (uploadError) {
+        return { ok: false, error: uploadError instanceof Error ? uploadError.message : "Envoi du reçu impossible.", field: "file" };
+      }
+    }
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("staff_complete_visit_outcome", {
+    p_id: id, p_outcome: outcome, p_note: note || null, p_amount: amount, p_proof_path: proofPath,
+  } as never);
+  if (error) {
+    if (proofPath) await getSupabaseAdmin().storage.from(PROOFS_BUCKET).remove([proofPath]);
+    if (error.code === "PGRST202" || error.code === "42883") return { ok: false, error: "Fonction indisponible : applique la migration 202612070003_visit_outcome.sql." };
+    return { ok: false, error: error.code === "42501" ? "Tu n’as pas le droit de modifier cette visite." : error.message };
+  }
+
+  const result = data as { case_reference?: string | null; payment_reference?: string | null } | null;
+  await audit("visit_completed", staff.userId, "visits", { visit_id: id, outcome, amount, case: result?.case_reference ?? null });
+  revalidatePath("/visits");
+  if (outcome === "booked") {
+    revalidatePath("/booking-payments");
+    revalidatePath("/student-contracts");
+    return { ok: true, message: `Location confirmée : dossier ${result?.case_reference ?? ""} et paiement ${result?.payment_reference ?? ""} créés (à vérifier dans Paiements de réservation).` };
+  }
+  return { ok: true, message: outcome === "declined" ? "Visite effectuée : l’étudiant ne souhaite pas louer cette maison." : "Visite effectuée : l’étudiant réfléchit. Tu pourras mettre à jour le résultat." };
 }

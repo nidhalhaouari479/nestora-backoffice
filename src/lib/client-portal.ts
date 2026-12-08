@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { todayInTunis } from "@/lib/calendar";
 import { addDays } from "@/lib/calendar-shared";
+export { CLIENT_HOUSE_STATES, isClientHouseState, type ClientHouseState } from "@/lib/client-house-shared";
 
 // Client portal data. Every query is scoped to the signed-in client's houses (landlord_id),
 // checked by requireLandlord() before these functions are called. Uses the service role.
@@ -35,7 +36,9 @@ export const LISTING_STATUS: Record<string, { label: string; tone: string }> = {
   draft: { label: "Brouillon", tone: "neutral" },
   archived: { label: "Archivée", tone: "neutral" },
   rented: { label: "Louée", tone: "info" },
+  unavailable: { label: "Non disponible", tone: "warning" },
 };
+
 
 export async function listClientHouses(landlordId: string): Promise<ClientHouse[]> {
   const { data, error } = await getSupabaseAdmin().from("listings")
@@ -109,4 +112,64 @@ export async function slotFreeness(landlordId: string | null, slots: { date: str
 export function visitWindow() {
   const today = todayInTunis();
   return { today, max: addDays(today, 30) };
+}
+
+// ---------------------------------------------------------------------------
+// House page (/client/maisons/[id]): every detail of ONE of the client's houses.
+// ---------------------------------------------------------------------------
+
+export type ClientHouseDetail = {
+  id: string; slug: string; title: string; headline: string; tagline: string; description: string;
+  listing_type: string; listing_type_custom: string | null; status: string;
+  neighborhood: string; city: string; maps_url: string | null;
+  price_tnd: number; base_price_tnd: number | null; sale_price_tnd: number | null; base_sale_price_tnd: number | null;
+  gender: string; capacity: number; available_places: number; walk_minutes: number; available_from: string | null;
+  verified_onsite: boolean; address_verified: boolean; photos_verified: boolean; landlord_verified: boolean;
+  published_at: string | null; updated_at: string | null;
+  photos: { url: string; alt: string }[];
+  faculties: string[];
+  features: { kind: string; name: string; value: string }[];
+};
+
+export type ClientHouseRequest = {
+  id: string; kind: "change" | "status"; message: string; from_status: string | null; to_status: string | null;
+  status: "open" | "done"; created_at: string; handled_at: string | null;
+};
+
+type HouseRow = Omit<ClientHouseDetail, "photos" | "faculties" | "features"> & {
+  landlord_id: string;
+  listing_photos: { url: string; alt: string | null; sort_order: number }[] | null;
+  listing_universities: { universities: { name: string; short_name: string | null } | null }[] | null;
+  listing_feature_values: { value: string; listing_features: { kind: string; name: string; sort_order: number } | null }[] | null;
+};
+
+// null when the house does not exist or belongs to another client.
+export async function getClientHouse(landlordId: string, id: string): Promise<ClientHouseDetail | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data, error } = await getSupabaseAdmin().from("listings")
+    .select("*, listing_photos(url, alt, sort_order), listing_universities(universities(name, short_name)), listing_feature_values(value, listing_features(kind, name, sort_order))")
+    .eq("id", id).eq("landlord_id", landlordId).maybeSingle();
+  if (error) throw new Error(`listings: ${error.message}`);
+  if (!data) return null;
+  const { listing_photos, listing_universities, listing_feature_values, ...row } = data as unknown as HouseRow;
+  return {
+    ...row,
+    listing_type_custom: row.listing_type_custom ?? null,
+    base_price_tnd: row.base_price_tnd ?? null,
+    base_sale_price_tnd: row.base_sale_price_tnd ?? null,
+    photos: [...(listing_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((photo) => ({ url: photo.url, alt: photo.alt ?? row.title })),
+    faculties: (listing_universities ?? []).map((item) => item.universities?.name).filter((name): name is string => Boolean(name)),
+    features: (listing_feature_values ?? [])
+      .filter((item) => item.listing_features)
+      .sort((a, b) => (a.listing_features!.sort_order - b.listing_features!.sort_order) || a.listing_features!.name.localeCompare(b.listing_features!.name))
+      .map((item) => ({ kind: item.listing_features!.kind, name: item.listing_features!.name, value: item.value })),
+  };
+}
+
+// The client's messages and state changes for one house; [] before migration 202612070001.
+export async function listClientHouseRequests(landlordId: string, listingId: string): Promise<ClientHouseRequest[]> {
+  const { data, error } = await getSupabaseAdmin().from("listing_change_requests")
+    .select("id, kind, message, from_status, to_status, status, created_at, handled_at")
+    .eq("landlord_id", landlordId).eq("listing_id", listingId).order("created_at", { ascending: false }).limit(20);
+  return error ? [] : (data ?? []) as ClientHouseRequest[];
 }

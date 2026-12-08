@@ -23,11 +23,22 @@ type Props = {
   paintKinds?: PaintKind[];
   selectableKinds?: CalendarKind[];
   ruleKinds?: CalendarKind[];
+  // Display only (the stored kinds do not change): kinds shown as another one, and label overrides.
+  // E.g. the client portal shows staff meetings ("client_meeting", "other") as "Rendez-vous avec Nestora".
+  legend?: CalendarKind[];
+  displayAs?: Partial<Record<CalendarKind, CalendarKind>>;
+  labels?: Partial<Record<CalendarKind, { label: string; short: string }>>;
 };
+
+type KindView = (kind: CalendarKind) => { kind: CalendarKind; label: string; short: string };
 
 const LEGEND: CalendarKind[] = ["student_visit", "client_meeting", "other", "blocked", "open"];
 
-export function AvailabilityCalendar({ week, basePath, editable, action, title = "Calendrier", description, paintKinds, selectableKinds, ruleKinds }: Props) {
+export function AvailabilityCalendar({ week, basePath, editable, action, title = "Calendrier", description, paintKinds, selectableKinds, ruleKinds, legend = LEGEND, displayAs, labels }: Props) {
+  const view: KindView = (kind) => {
+    const shown = displayAs?.[kind] ?? kind;
+    return { kind: shown, ...(labels?.[shown] ?? KIND_META[shown]) };
+  };
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [label, setLabel] = useState("");
@@ -113,7 +124,7 @@ export function AvailabilityCalendar({ week, basePath, editable, action, title =
         {description && <p className="calendar-range">{formatWeekRange(week.start)}</p>}
 
         <ul className="calendar-legend" aria-label="Légende">
-          {LEGEND.map((kind) => <li key={kind}><span className={`swatch kind-${kind}`} aria-hidden="true" />{KIND_META[kind].label}</li>)}
+          {legend.map((kind) => <li key={kind}><span className={`swatch kind-${view(kind).kind}`} aria-hidden="true" />{view(kind).label}</li>)}
         </ul>
 
         {editable && <p className="calendar-hint">Clique ou fais glisser sur les créneaux pour les sélectionner. Clique sur un jour ou une heure pour sélectionner toute la colonne ou la ligne.</p>}
@@ -143,9 +154,10 @@ export function AvailabilityCalendar({ week, basePath, editable, action, title =
                   const cell = cells.get(key)!;
                   const canSelect = selectable(cell);
                   const isSelected = selected.has(key);
-                  const text = `${formatDayHeader(day).weekday} ${formatDayHeader(day).day} · ${formatHour(hour)} – ${formatHour(hour + 1)} · ${KIND_META[cell.kind].label}${cell.label ? ` · ${cell.label}` : ""}`;
+                  const shown = view(cell.kind);
+                  const text = `${formatDayHeader(day).weekday} ${formatDayHeader(day).day} · ${formatHour(hour)} – ${formatHour(hour + 1)} · ${shown.label}${cell.label ? ` · ${cell.label}` : ""}`;
                   return (
-                    <button key={key} type="button" role="gridcell" className={`calendar-cell kind-${cell.kind}`}
+                    <button key={key} type="button" role="gridcell" className={`calendar-cell kind-${shown.kind}`}
                       data-source={cell.source} data-past={isPast(day) || undefined} aria-selected={isSelected} aria-label={text} title={text}
                       disabled={!canSelect}
                       onPointerDown={(event) => {
@@ -157,7 +169,7 @@ export function AvailabilityCalendar({ week, basePath, editable, action, title =
                       }}
                       onPointerEnter={() => { if (drag.current && canSelect) setKeys([key], drag.current.adding); }}
                       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setKeys([key], !isSelected); } }}>
-                      {cell.kind !== "open" && <span className="calendar-cell-text">{cell.source === "rule" ? <Repeat size={11} aria-hidden="true" /> : null}{cell.label && cell.source !== "rule" ? cell.label : KIND_META[cell.kind].short}</span>}
+                      {cell.kind !== "open" && <span className="calendar-cell-text">{cell.source === "rule" ? <Repeat size={11} aria-hidden="true" /> : null}{cell.label && cell.source !== "rule" ? cell.label : shown.short}</span>}
                     </button>
                   );
                 })}
@@ -191,8 +203,8 @@ export function AvailabilityCalendar({ week, basePath, editable, action, title =
         </div>
       )}
 
-      {editable && <RulesPanel week={week} pending={pending} onSubmit={submit} kinds={ruleKinds} />}
-      {!editable && week.rules.length > 0 && <RulesPanel week={week} pending={pending} readOnly />}
+      {editable && <RulesPanel week={week} pending={pending} onSubmit={submit} kinds={ruleKinds} view={view} />}
+      {!editable && week.rules.length > 0 && <RulesPanel week={week} pending={pending} readOnly view={view} />}
     </div>
   );
 }
@@ -202,8 +214,8 @@ function ruleText(rule: { weekday: number; hour: number | null }) {
   return `${day} · ${rule.hour === null ? "toute la journée" : `${formatHour(rule.hour)} – ${formatHour(rule.hour + 1)}`}`;
 }
 
-function RulesPanel({ week, pending, onSubmit, readOnly = false, kinds = ["blocked", "client_meeting", "other"] }: {
-  week: CalendarWeek; pending: boolean; readOnly?: boolean; kinds?: CalendarKind[];
+function RulesPanel({ week, pending, onSubmit, readOnly = false, kinds = ["blocked", "client_meeting", "other"], view }: {
+  week: CalendarWeek; pending: boolean; readOnly?: boolean; kinds?: CalendarKind[]; view: KindView;
   onSubmit?: (build: (formData: FormData) => void, after?: () => void) => void;
 }) {
   const [days, setDays] = useState<Set<number>>(() => new Set());
@@ -279,8 +291,8 @@ function RulesPanel({ week, pending, onSubmit, readOnly = false, kinds = ["block
         <ul className="rule-list">
           {week.rules.map((rule) => (
             <li key={rule.id}>
-              <span className={`swatch kind-${rule.kind}`} aria-hidden="true" />
-              <span><strong>{ruleText(rule)}</strong><small>{KIND_META[rule.kind].label}</small></span>
+              <span className={`swatch kind-${view(rule.kind).kind}`} aria-hidden="true" />
+              <span><strong>{ruleText(rule)}</strong><small>{view(rule.kind).label}</small></span>
               {!readOnly && kinds.includes(rule.kind) && (
                 <button type="button" className="table-link danger-link" disabled={pending}
                   onClick={() => onSubmit?.((formData) => { formData.set("op", "delete-rule"); formData.set("ruleId", rule.id); })}>

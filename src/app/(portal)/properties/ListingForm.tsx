@@ -66,7 +66,8 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
       <div className="form-grid">
         <Field label="Client propriétaire *" name="landlord_id" error={errors.landlord_id} wide>
           <span className="select-with-action">
-            <Select id="landlord_id" name="landlord_id" value={landlordId} onChange={(event) => setLandlordId(event.target.value)} required>
+            <Select id="landlord_id" name="landlord_id" value={landlordId} onChange={(event) => setLandlordId(event.target.value)} required
+              searchable searchPlaceholder="Rechercher un client : nom, téléphone, référence">
               <option value="">Choisir un client…</option>
               {activeLandlords.map((landlord) => (
                 <option key={landlord.id} value={landlord.id}>{landlord.full_name} · {landlord.phone} ({landlord.reference})</option>

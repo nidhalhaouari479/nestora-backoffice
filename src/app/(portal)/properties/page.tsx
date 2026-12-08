@@ -25,7 +25,7 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/prope
   const canManage = staff.permissions.includes("properties.manage");
 
   return (
-    <div className="page">
+    <div className="page page-fill">
       <div className="page-heading">
         <div>
           <p className="eyebrow">Offre</p>
@@ -49,7 +49,7 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/prope
             {LISTING_STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
           </Select>
           {canSeeLandlords && (
-            <Select name="landlord" defaultValue={filters.landlord} aria-label="Client">
+            <Select name="landlord" defaultValue={filters.landlord} aria-label="Client" searchable searchPlaceholder="Rechercher un client">
               <option value="">Tous les clients</option>
               {landlords.map((landlord) => <option key={landlord.id} value={landlord.id}>{landlord.full_name}</option>)}
             </Select>

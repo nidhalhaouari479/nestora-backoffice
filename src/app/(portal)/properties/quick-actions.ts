@@ -75,3 +75,24 @@ export async function quickCreateFeatureAction(input: { kind: string; name: stri
   revalidatePath("/features");
   return { ok: true, item: data as Feature };
 }
+
+// "×" on a feature of the house form: how many houses use it (shown before confirming), then deletion
+// from the list (same as the Caractéristiques page: it is removed from every house that had it).
+export async function quickFeatureUsageAction(id: string): Promise<number> {
+  await requirePermission("properties.manage", "features");
+  const supabase = await createSupabaseServerClient();
+  const { count } = await supabase.from("listing_feature_values").select("listing_id", { count: "exact", head: true }).eq("feature_id", id);
+  return count ?? 0;
+}
+
+export async function quickDeleteFeatureAction(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const staff = await requirePermission("properties.manage", "features");
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("listing_features").delete().eq("id", id).select("kind, name");
+  if (error) return { ok: false, error: "Suppression impossible. Vérifie tes droits et réessaie." };
+  if (!data?.length) return { ok: false, error: "Caractéristique introuvable : elle a peut-être déjà été supprimée." };
+  const row = data[0] as { kind: string; name: string };
+  await audit("feature_deleted", staff.userId, "features", { feature_id: id, kind: row.kind, name: row.name, from: "listing_form" });
+  revalidatePath("/features");
+  return { ok: true };
+}

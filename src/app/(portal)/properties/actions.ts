@@ -24,6 +24,19 @@ function integer(formData: FormData, key: string) {
   return raw === "" ? null : Number.isInteger(Number(raw)) ? Number(raw) : NaN;
 }
 
+// Turns a database error into a message the team can act on (the raw error is logged on the server).
+function saveErrorMessage(error: { code?: string; message: string; details?: string | null; hint?: string | null }) {
+  console.error("[properties] admin_save_listing:", error.code, error.message, error.details ?? "", error.hint ?? "");
+  // Messages raised by admin_save_listing are already in French.
+  if (error.code === "23514" || error.code === "P0002") return error.message;
+  if (error.code === "42501") return "Tu n’as pas le droit d’ajouter ou modifier des maisons (permission properties.manage).";
+  if (error.code === "PGRST202" || error.code === "42883") return "La fonction admin_save_listing n’existe pas dans la base (ou n’a pas les bons paramètres) : applique les migrations Supabase.";
+  if (error.code === "22P02" && /listing_type/.test(error.message)) return "Ce type de logement n’existe pas dans la base : applique la migration 202611090011 (type « Autre »).";
+  if (error.code === "23505") return "Une maison avec ces informations existe déjà (doublon).";
+  if (error.code === "23503") return "Le client ou une faculté choisie n’existe plus. Recharge la page et réessaie.";
+  return `Enregistrement impossible (${error.code ?? "erreur"} : ${error.message}).`;
+}
+
 export async function saveListingAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const staff = await requirePermission("properties.manage", "properties");
   const id = text(formData, "id") || null;
@@ -91,8 +104,9 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   let uploaded: string[];
   try {
     uploaded = await Promise.all(newPhotos.map((file) => uploadPhoto("listings", file)));
-  } catch {
-    return fail("Les photos n’ont pas pu être envoyées. Réessaie.");
+  } catch (uploadError) {
+    console.error("[properties] photo upload:", uploadError);
+    return fail(`Les photos n’ont pas pu être envoyées (${uploadError instanceof Error ? uploadError.message : "erreur inconnue"}). Réessaie.`);
   }
 
   const data: Record<string, unknown> = {
@@ -127,10 +141,7 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   const { data: savedId, error } = await supabase.rpc("admin_save_listing", {
     p_id: id, p_data: data, p_university_ids: faculties, p_photos: photos, p_features: featureValues,
   } as never);
-  if (error) {
-    // Messages raised by admin_save_listing are already in French.
-    return fail(error.code === "23514" || error.code === "P0002" ? error.message : "Enregistrement impossible. Vérifie tes droits et réessaie.");
-  }
+  if (error) return fail(saveErrorMessage(error));
 
   // Fields outside admin_save_listing (migration 202611090011): custom type (public) and exact address (team only).
   // properties.manage was checked above, so the service role is used.
@@ -141,6 +152,7 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
     admin.from("listing_private_info").upsert({ listing_id: listingId, private_maps_url: privateMaps || null, updated_at: new Date().toISOString(), updated_by: staff.userId } as never),
   ]);
   if (typeResult.error || privateResult.error) {
+    console.error("[properties] extra fields:", typeResult.error?.message, privateResult.error?.message);
     return fail("Maison enregistrée, mais le type « Autre » ou le lien privé n’ont pas pu l’être : applique la migration 202611090011 puis réenregistre.");
   }
 

@@ -1,7 +1,8 @@
 import type { NavIcon } from "@/lib/auth/permissions";
 
 // Navigation shown by the shell (team portal or client portal).
-export type NavItem = { href: string; label: string; icon: NavIcon; badge?: number | null; exact?: boolean };
+// badgeLabel: what the red circle counts (tooltip and screen readers). clearOnVisit: hidden once the section is opened.
+export type NavItem = { href: string; label: string; icon: NavIcon; badge?: number | null; badgeLabel?: string; clearOnVisit?: boolean; exact?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
 
 export function isActive(item: NavItem, pathname: string) {

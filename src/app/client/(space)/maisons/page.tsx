@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { requireLandlord } from "@/lib/auth/landlord";
 import { LISTING_STATUS, PENDING_VISIT, TENANT_ACTIVE, listClientHouses, listClientTenants, listClientVisits } from "@/lib/client-portal";
 import { todayInTunis } from "@/lib/calendar";
@@ -16,7 +18,7 @@ export default async function ClientHousesPage() {
       <div className="page-heading">
         <div>
           <h2>Mes maisons</h2>
-          <p>Les maisons que Nestora loue pour toi. Pour modifier une annonce, contacte ton conseiller Nestora.</p>
+          <p>Les maisons que Nestora loue pour toi. Ouvre une maison pour voir sa fiche complète, changer son état ou demander une modification.</p>
         </div>
       </div>
 
@@ -31,7 +33,8 @@ export default async function ClientHousesPage() {
             const upcoming = houseVisits.filter((visit) => visit.status === "confirmed" && (visit.confirmed_date ?? "") >= today).length;
             const activeTenants = tenants.filter((tenant) => tenant.listing_id === house.id && TENANT_ACTIVE.includes(tenant.status)).length;
             return (
-              <li key={house.id} className="panel house-card">
+              <li key={house.id} className="panel house-card is-link">
+                <Link href={`/client/maisons/${house.id}`} className="house-card-link" aria-label={`Ouvrir la fiche de ${house.title}`}>
                 <span className="house-photo" style={house.cover ? { backgroundImage: `url('${house.cover}')` } : undefined} aria-hidden="true" />
                 <div className="house-body">
                   <div className="house-head">
@@ -46,7 +49,9 @@ export default async function ClientHousesPage() {
                     <div><dt>Visites à venir</dt><dd>{upcoming}</dd></div>
                     <div><dt>Locataires</dt><dd>{activeTenants}</dd></div>
                   </dl>
+                  <span className="house-open">Voir la fiche<ChevronRight size={15} aria-hidden="true" /></span>
                 </div>
+                </Link>
               </li>
             );
           })}

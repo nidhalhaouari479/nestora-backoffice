@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { publicEnv } from "@/lib/env";
 import { createSupabaseServerClient, type SessionScope } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -37,10 +37,14 @@ export const getAuthUser = cache(async (scope: SessionScope = "staff") => {
 
 export const getStaffMember = cache(async (userId: string): Promise<StaffMember | null> => {
   const admin = getSupabaseAdmin();
-  const { data: member } = await admin.from("staff_members").select("user_id, email, full_name, role, is_active").eq("user_id", userId).maybeSingle();
+  // One round trip: the member and the (small) role → permission table are read together.
+  const [{ data: member }, { data: rolePermissions }] = await Promise.all([
+    admin.from("staff_members").select("user_id, email, full_name, role, is_active").eq("user_id", userId).maybeSingle(),
+    admin.from("staff_role_permissions").select("role, permission"),
+  ]);
   if (!member) return null;
   const row = member as { user_id: string; email: string; full_name: string; role: StaffRole; is_active: boolean };
-  const { data: permissions } = await admin.from("staff_role_permissions").select("permission").eq("role", row.role);
+  const permissions = ((rolePermissions ?? []) as { role: string; permission: string }[]).filter((item) => item.role === row.role);
   return {
     userId: row.user_id,
     email: row.email,
@@ -48,7 +52,7 @@ export const getStaffMember = cache(async (userId: string): Promise<StaffMember 
     role: row.role,
     roleLabel: ROLE_LABELS[row.role],
     isActive: row.is_active,
-    permissions: ((permissions ?? []) as { permission: string }[]).map((item) => item.permission),
+    permissions: permissions.map((item) => item.permission),
   };
 });
 
@@ -60,18 +64,23 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   const auth = await getAuthUser();
   if (!auth) return { status: "anonymous" };
 
-  const member = await getStaffMember(auth.userId);
-  if (!member?.isActive) return { status: "not_staff" };
-
   const admin = getSupabaseAdmin();
-  const { data } = await admin.from("staff_sessions").select("auth_session_id, last_seen_at, revoked_at").eq("auth_session_id", auth.sessionId).maybeSingle();
+  // Member and session are read in parallel (each Supabase round trip costs ~0.2–0.3 s).
+  const [member, { data }] = await Promise.all([
+    getStaffMember(auth.userId),
+    admin.from("staff_sessions").select("auth_session_id, last_seen_at, revoked_at").eq("auth_session_id", auth.sessionId).maybeSingle(),
+  ]);
+  if (!member?.isActive) return { status: "not_staff" };
   const session = data as StaffSessionRow | null;
   if (!session) return { status: "needs_2fa", member, sessionId: auth.sessionId };
   if (session.revoked_at) return { status: "expired", member };
 
   // No idle timeout: the session stays open until logout. last_seen_at is kept for information only.
+  // Written after the response: it does not delay the page.
   if (Date.now() - new Date(session.last_seen_at).getTime() > LAST_SEEN_THROTTLE_MS) {
-    await admin.from("staff_sessions").update({ last_seen_at: new Date().toISOString() } as never).eq("auth_session_id", auth.sessionId);
+    after(async () => {
+      await admin.from("staff_sessions").update({ last_seen_at: new Date().toISOString() } as never).eq("auth_session_id", auth.sessionId);
+    });
   }
   return { status: "active", context: { ...member, sessionId: auth.sessionId } };
 });

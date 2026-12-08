@@ -4,6 +4,7 @@ import { Plus, Search } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { listFaculties } from "@/lib/catalog";
 import { Flash } from "@/components/admin/Flash";
+import { FacultiesTable } from "./FacultiesTable";
 
 export const metadata: Metadata = { title: "Facultés" };
 
@@ -35,36 +36,14 @@ export default async function FacultiesPage({ searchParams }: PageProps<"/univer
             <input name="q" defaultValue={q} placeholder="Nom, nom court ou ville" />
           </label>
           <button type="submit" className="button-outline">Filtrer</button>
+          {canManage && <p className="field-hint table-filters-hint">{q ? "Efface la recherche pour changer l’ordre." : "Glisse ⋮⋮ ou utilise les flèches pour changer l’ordre affiché aux étudiants."}</p>}
         </form>
 
         {faculties.length === 0 ? (
           <p className="panel-empty">Aucune faculté trouvée.</p>
         ) : (
           <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr><th>Faculté</th><th>Ville</th><th>Maisons</th><th>Partenariat</th><th>Statut</th><th><span className="sr-only">Actions</span></th></tr>
-              </thead>
-              <tbody>
-                {faculties.map((faculty) => (
-                  <tr key={faculty.id}>
-                    <td>
-                      <span className="cell-with-thumb">
-                        <span className="thumb" style={faculty.image_url ? { backgroundImage: `url('${faculty.image_url}')`, backgroundPosition: faculty.image_position } : undefined} aria-hidden="true" />
-                        <span><strong>{faculty.short_name ?? faculty.name}</strong><small>{faculty.name}</small></span>
-                      </span>
-                    </td>
-                    <td>{faculty.city}</td>
-                    <td><Link href={`/properties?faculty=${faculty.id}`} className="table-link">{faculty.listing_universities[0]?.count ?? 0}</Link></td>
-                    <td>{faculty.is_partner
-                      ? <><span className="pill pill-warning partner-pill">★ Partenaire</span><small>−{Number(faculty.partner_discount_pct)} % · {faculty.partner_discount_months} mois</small></>
-                      : <span className="muted">—</span>}</td>
-                    <td><span className={`pill ${faculty.is_active ? "pill-success" : "pill-neutral"}`}>{faculty.is_active ? "Visible" : "Masquée"}</span></td>
-                    <td className="table-actions">{canManage && <Link href={`/universities/${faculty.id}`} className="table-link">Modifier</Link>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <FacultiesTable faculties={faculties} canManage={canManage} reorderable={canManage && !q} />
           </div>
         )}
       </section>
