@@ -8,12 +8,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, featureKind, slugify } from "@/lib/catalog";
 import { formValues, type ActionState } from "@/lib/forms";
-import { uploadPhoto, validatePhoto } from "@/lib/storage";
+import { createVideoUpload, isListingVideoUrl, uploadPhoto, validatePhoto, validateVideo } from "@/lib/storage";
 
 const MAX_PHOTOS = 8;
-const BOOLEAN_FIELDS = [
-  "verified_onsite", "address_verified", "photos_verified", "landlord_verified",
-] as const;
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -62,6 +59,7 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   const availableFrom = text(formData, "available_from");
   const keptPhotos = formData.getAll("keep_photos").map(String).filter(Boolean);
   const newPhotos = formData.getAll("photos").filter((file): file is File => file instanceof File && file.size > 0);
+  const videoUrl = text(formData, "video_url");
   const supabase = await createSupabaseServerClient();
 
   // Ticked features with their value, checked against the list each one belongs to.
@@ -99,6 +97,7 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   const photoError = newPhotos.map(validatePhoto).find(Boolean);
   if (photoError) fieldErrors.photos = photoError;
   if (status === "published" && keptPhotos.length + newPhotos.length === 0) fieldErrors.photos = "Ajoute au moins une photo avant de publier.";
+  if (videoUrl && !isListingVideoUrl(videoUrl)) fieldErrors.video_url = "Vidéo invalide : renvoie-la depuis ce formulaire.";
   if (Object.keys(fieldErrors).length) return fail("Corrige les champs signalés.", fieldErrors);
 
   let uploaded: string[];
@@ -133,7 +132,7 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
     status,
     confidence_score: score === null ? "" : score,
   };
-  BOOLEAN_FIELDS.forEach((field) => { data[field] = formData.get(field) === "on"; });
+  // Trust flags (verified_onsite…) follow the ticked « Confiance » items (trigger, migration 202612120003).
 
   const photos = [...keptPhotos, ...uploaded].map((url) => ({ url, alt: title }));
   const featureValues = features.map((feature) => ({ id: feature.id, value: feature.input === "none" ? "" : feature.value }));
@@ -143,7 +142,8 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
   } as never);
   if (error) return fail(saveErrorMessage(error));
 
-  // Fields outside admin_save_listing (migration 202611090011): custom type (public) and exact address (team only).
+  // Fields outside admin_save_listing: custom type (202611090011), presentation video (202612160005, public)
+  // and exact address (team only).
   // properties.manage was checked above, so the service role is used.
   const admin = getSupabaseAdmin();
   const listingId = savedId as string;
@@ -156,7 +156,30 @@ export async function saveListingAction(_state: ActionState, formData: FormData)
     return fail("Maison enregistrée, mais le type « Autre » ou le lien privé n’ont pas pu l’être : applique la migration 202611090011 puis réenregistre.");
   }
 
+  // Without migration 202612160005 the column is missing: only a problem when a video was sent.
+  const videoResult = await admin.from("listings").update({ video_url: videoUrl || null } as never).eq("id", listingId);
+  if (videoResult.error && videoUrl) {
+    console.error("[properties] video:", videoResult.error.message);
+    return fail("Maison enregistrée, mais pas sa vidéo : applique la migration 202612160005 (vidéo des maisons) puis réenregistre.");
+  }
+
   await audit(id ? "listing_updated" : "listing_created", staff.userId, "properties", { listing_id: savedId, faculties, landlord_id: landlordId });
   revalidatePath("/properties");
   redirect(`/properties?saved=${id ? "updated" : "created"}`);
+}
+
+// One-time link for sending a presentation video straight from the browser to the media bucket
+// (a video is too large to go through the form). The URL is then saved with the house.
+export async function createListingVideoUploadAction(type: string, size: number): Promise<
+  { ok: true; signedUrl: string; publicUrl: string } | { ok: false; error: string }
+> {
+  await requirePermission("properties.manage", "properties");
+  const problem = validateVideo(type, size);
+  if (problem) return { ok: false, error: problem };
+  try {
+    return { ok: true, ...(await createVideoUpload(type)) };
+  } catch (uploadError) {
+    console.error("[properties] video upload link:", uploadError);
+    return { ok: false, error: "Envoi de la vidéo indisponible pour le moment. Réessaie." };
+  }
 }

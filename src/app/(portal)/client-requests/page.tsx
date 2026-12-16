@@ -3,13 +3,15 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LISTING_STATUSES } from "@/lib/catalog-shared";
-import { RequestDoneButton } from "./RequestDoneButton";
+import { requestStatus, type ClientRequestStatus } from "@/lib/client-requests-shared";
+import { RequestActions } from "./RequestActions";
 
 export const metadata: Metadata = { title: "Demandes clients" };
 
 type RequestRow = {
   id: string; kind: "change" | "status"; message: string; from_status: string | null; to_status: string | null;
-  status: "open" | "done"; created_at: string; handled_at: string | null; listing_id: string; landlord_id: string;
+  status: ClientRequestStatus; created_at: string; handled_at: string | null; listing_id: string; landlord_id: string;
+  reply?: string | null; // migration 202612140002
   landlords: { full_name: string; phone: string | null; reference: string } | null;
   listings: { title: string; neighborhood: string } | null;
 };
@@ -17,6 +19,7 @@ type RequestRow = {
 const FILTERS = [
   { value: "open", label: "À traiter" },
   { value: "done", label: "Traitées" },
+  { value: "rejected", label: "Refusées" },
   { value: "all", label: "Toutes" },
 ] as const;
 
@@ -44,7 +47,7 @@ export default async function ClientRequestsPage({ searchParams }: PageProps<"/c
         <div>
           <p className="eyebrow">Offre</p>
           <h2>Demandes clients</h2>
-          <p>Les demandes de modification envoyées par les clients depuis la fiche de leur maison, et les changements d’état qu’ils ont faits.</p>
+          <p>Les demandes de modification envoyées par les clients depuis la fiche de leur maison, et les changements d’état qu’ils ont faits. Chaque réponse ou motif de refus est visible par le client dans son espace.</p>
         </div>
       </div>
 
@@ -81,12 +84,15 @@ export default async function ClientRequestsPage({ searchParams }: PageProps<"/c
                       {row.kind === "status"
                         ? <><span className="pill pill-info">Changement d’état</span><small>{statusLabel(row.from_status)} → <strong className="inline-strong">{statusLabel(row.to_status)}</strong></small></>
                         : <><span className="pill pill-warning">Modification</span><p>{row.message}</p></>}
+                      {row.reply && <p className={`request-reply${row.status === "rejected" ? " is-rejected" : ""}`}><span>{row.status === "rejected" ? "Motif du refus" : "Réponse envoyée"}</span>{row.reply}</p>}
                     </td>
-                    <td><span className={`pill ${row.status === "done" ? "pill-success" : "pill-warning"}`}>{row.status === "done" ? "Traitée" : "À traiter"}</span>
+                    <td><span className={`pill pill-${requestStatus(row.status).tone}`}>{requestStatus(row.status).team}</span>
                       {row.handled_at && <small>{dateTime.format(new Date(row.handled_at))}</small>}</td>
                     <td className="table-actions">
-                      {canManage && <Link href={`/properties/${row.listing_id}`} className="table-link">Modifier la maison</Link>}{" "}
-                      {canManage && <RequestDoneButton id={row.id} done={row.status === "done"} />}
+                      {canManage && (
+                        <RequestActions id={row.id} listingId={row.listing_id} status={row.status}
+                          summary={`${row.landlords?.full_name ?? "Client"} · ${row.listings?.title ?? "Maison"}${row.kind === "change" ? ` — « ${row.message.length > 120 ? `${row.message.slice(0, 120)}…` : row.message} »` : ` — état : ${statusLabel(row.from_status)} → ${statusLabel(row.to_status)}`}`} />
+                      )}
                     </td>
                   </tr>
                 ))}

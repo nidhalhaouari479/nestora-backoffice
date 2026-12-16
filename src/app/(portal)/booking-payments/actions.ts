@@ -9,7 +9,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { todayInTunis } from "@/lib/calendar";
 import { formValues, type ActionState } from "@/lib/forms";
 import { LOCKED_BOOKING, STORED_SOURCE, VERIFY_METHODS, sameAmount, tnd } from "@/lib/finance-shared";
-import { claimReference, logFinanceEvent, proofFile, referenceOwner, releaseReferences, uploadProof, validateProof } from "@/lib/finance";
+import { logFinanceEvent, proofFile, releaseReferences, uploadProof, validateProof } from "@/lib/finance";
+import { createDraftLeaseForPayment } from "@/lib/auto-lease";
 
 // « Paiements de réservation » : une preuve reçue ne confirme jamais un paiement. Seul un contrôle dans
 // une source indépendante (relevé, prestataire, caisse) le passe à « Confirmé ».
@@ -93,13 +94,12 @@ export async function verifyPaymentAction(_state: ActionState, formData: FormDat
   const source = text(formData, "source");
   const amount = Number(text(formData, "amount").replace(",", "."));
   const date = text(formData, "transaction_date");
-  const reference = text(formData, "bank_reference").slice(0, 60);
   const method = text(formData, "method");
   const note = text(formData, "note").slice(0, 500);
   const today = todayInTunis();
 
-  if (!source || !Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || reference.length < 4 || !(VERIFY_METHODS as readonly string[]).includes(method)) {
-    return fail(formData, "Complétez la source, le montant, la date, la référence et la méthode.");
+  if (!source || !Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !(VERIFY_METHODS as readonly string[]).includes(method)) {
+    return fail(formData, "Complétez la source, le montant, la date et la méthode.");
   }
   if (formData.get("confirm") !== "1") return fail(formData, "Confirmez la vérification dans une source indépendante avant de continuer.");
   if (source === "declaration") return fail(formData, "La simple déclaration du propriétaire ne permet pas de confirmer le paiement. Consultez une preuve bancaire indépendante.");
@@ -111,29 +111,13 @@ export async function verifyPaymentAction(_state: ActionState, formData: FormDat
   if ((source === "cash") !== (method === "Espèces enregistrées")) return fail(formData, "Vérifiez la méthode et la source de caisse.");
 
   const admin = getSupabaseAdmin();
-  // Global duplicate check: the same bank reference cannot confirm two receipts.
-  const owner = await referenceOwner(reference, { kind: "booking_payment", id: payment.id });
-  if (owner) {
-    let issue = "Référence déjà confirmée dans le registre financier.";
-    if (owner.entity_kind === "booking_payment") {
-      const { data } = await admin.from("payments").select("reference").eq("id", owner.entity_id).maybeSingle();
-      const other = (data as { reference: string } | null)?.reference;
-      if (other) issue = `Référence ${reference} déjà rapprochée au paiement ${other}. Aucune réception supplémentaire enregistrée.`;
-    }
-    await admin.from("payments").update({ review_status: "duplicate", issue_note: issue } as never).eq("id", payment.id);
-    await logFinanceEvent("booking_payment", payment.id, "Doublon détecté", issue, staff);
-    back(formData, payment.id, "duplicate");
-  }
-
-  if (!(await claimReference(reference, "booking_payment", payment.id, staff))) {
-    return fail(formData, "Référence en double : elle vient d’être utilisée sur une autre écriture.");
-  }
-  await releaseReferences("booking_payment", payment.id, reference);
+  // No bank / provider reference is asked on booking payments: any reference kept from an earlier check is freed.
+  await releaseReferences("booking_payment", payment.id);
 
   const matches = sameAmount(amount, payment.expected_tnd);
   const now = new Date().toISOString();
   const { error } = await admin.from("payments").update({
-    bank_reference: reference, transaction_date: date, method, verification_source: STORED_SOURCE[source] ?? source,
+    bank_reference: null, transaction_date: date, method, verification_source: STORED_SOURCE[source] ?? source,
     verified_by: staff.userId, verifier_name: staff.fullName, verified_amount_tnd: amount,
     review_status: matches ? "verified" : "mismatch",
     status: matches ? "reconciled" : "submitted",
@@ -143,8 +127,13 @@ export async function verifyPaymentAction(_state: ActionState, formData: FormDat
   if (error) return fail(formData, `Enregistrement impossible : ${error.message}`);
 
   await logFinanceEvent("booking_payment", payment.id, matches ? "Paiement confirmé" : "Écart enregistré",
-    `${tnd(amount)} · ${reference} · ${method} · ${STORED_SOURCE[source] ?? source}${note ? ` · ${note}` : ""}`, staff);
-  back(formData, payment.id, matches ? "verified" : "mismatch");
+    `${tnd(amount)} · ${method} · ${STORED_SOURCE[source] ?? source}${note ? ` · ${note}` : ""}`, staff);
+  if (!matches) back(formData, payment.id, "mismatch");
+
+  // Confirmed booking payment → the student contract is created as a draft (« Brouillon »).
+  const lease = await createDraftLeaseForPayment(payment.id, staff);
+  if (lease.status === "created") revalidatePath("/student-contracts");
+  back(formData, payment.id, lease.status === "created" ? "verified_contract" : lease.status === "skipped" ? "verified_no_contract" : "verified");
 }
 
 // Anomalie : « Contesté » (reste à traiter) ou « Échoué » (le paiement est refusé, l'étudiant est prévenu).

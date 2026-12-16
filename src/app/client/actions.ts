@@ -86,7 +86,11 @@ export async function clientSetHouseStatusAction(listingId: string, next: string
 
   const admin = getSupabaseAdmin();
   const { error } = await admin.from("listings").update({ status: next } as never).eq("id", house.id).eq("landlord_id", account.id);
-  if (error) return { ok: false, error: error.code === "22P02" ? MIGRATION_MISSING : "Changement impossible. Réessaie dans un instant." };
+  if (error) {
+    // 23514: the house is not verified by the team yet (rule of migration 202612120004).
+    if (error.code === "23514") return { ok: false, error: "Ta maison doit d’abord être vérifiée par AlmaDwell avant d’être proposée aux étudiants. Contacte ton conseiller." };
+    return { ok: false, error: error.code === "22P02" ? MIGRATION_MISSING : "Changement impossible. Réessaie dans un instant." };
+  }
 
   await admin.from("listing_change_requests").insert({
     listing_id: house.id, landlord_id: account.id, kind: "status", from_status: house.status, to_status: next, created_by: account.userId,
@@ -115,5 +119,5 @@ export async function clientRequestChangeAction(listingId: string, message: stri
   await audit("client_change_requested", account.userId, "client", { listing_id: house.id });
   revalidatePath(`/client/maisons/${house.id}`);
   revalidatePath("/client-requests");
-  return { ok: true, message: "Demande envoyée à l’équipe AlmaDwell. Ton conseiller te recontacte rapidement." };
+  return { ok: true, message: "Demande envoyée à l’équipe AlmaDwell. Tu verras sa réponse dans « Mes demandes »." };
 }

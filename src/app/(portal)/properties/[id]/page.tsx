@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
 import { getListing, getClientCommissionPct, getListingMarkupPct, listActiveLandlords, listFaculties, listFeatures, listingStatus } from "@/lib/catalog";
 import { ListingForm } from "../ListingForm";
@@ -11,7 +13,6 @@ export default async function EditListingPage({ params }: PageProps<"/properties
   const [listing, landlords, faculties, features, markupPct] = await Promise.all([getListing((await params).id), listActiveLandlords(), listFaculties(), listFeatures(), getListingMarkupPct()]);
   if (!listing) notFound();
   const status = listingStatus(listing.status);
-  const storefront = process.env.STOREFRONT_URL;
 
   return (
     <div className="page">
@@ -19,9 +20,9 @@ export default async function EditListingPage({ params }: PageProps<"/properties
         <div>
           <p className="eyebrow">Maisons · <span className={`pill pill-${status.tone}`}>{status.label}</span></p>
           <h2>{listing.title}</h2>
-          {storefront && listing.status === "published" && (
-            <p><a href={`${storefront}/logements/${listing.slug}`} target="_blank" rel="noreferrer" className="table-link">Voir dans l’application étudiante ↗</a></p>
-          )}
+        </div>
+        <div className="page-actions">
+          <Link href={`/properties/${listing.id}/verification`} className="button-outline"><ShieldCheck size={16} aria-hidden="true" />Vérification &amp; publication</Link>
         </div>
       </div>
       <ListingForm listing={listing} landlords={landlords} faculties={faculties} features={features} markupPct={markupPct} clientPct={await getClientCommissionPct()} />

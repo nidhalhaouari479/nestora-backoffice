@@ -4,7 +4,7 @@ import { ArrowDownUp, Gift, Search, Users, WalletCards } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { formatDate } from "@/lib/students";
 import {
-  ACCOUNT_TYPES, MISSING_MIGRATION, REFERRAL_STATUS, TRANSACTION_KINDS, accountHref, formatTnd,
+  MISSING_MIGRATION, REFERRAL_STATUS, TRANSACTION_KINDS, accountHref, formatTnd, isStudentWallet,
   listReferrals, listWalletTransactions, listWallets,
 } from "@/lib/wallets";
 import { Select } from "@/components/admin/Select";
@@ -25,19 +25,21 @@ export default async function WalletsPage({ searchParams }: PageProps<"/wallets"
   const read = (key: string) => (typeof params[key] === "string" ? (params[key] as string).trim() : "");
   const tab: Tab = TABS.some((item) => item.id === read("tab")) ? (read("tab") as Tab) : "wallets";
   const q = read("q");
-  const type = Object.hasOwn(ACCOUNT_TYPES, read("type")) ? read("type") : "";
   const kind = Object.hasOwn(TRANSACTION_KINDS, read("kind")) ? read("kind") : "";
   const status = Object.hasOwn(REFERRAL_STATUS, read("status")) ? read("status") : "";
   const from = read("from");
   const to = read("to");
 
   // Summary always; the list of the active tab only.
-  const overview = await listWallets(tab === "wallets" ? q : "", tab === "wallets" ? type : "");
+  // Students only: entries of clients / the team (until migration 202612140003 removes them) are left out.
+  const overview = await listWallets(tab === "wallets" ? q : "");
   const transactions = tab === "transactions" ? await listWalletTransactions({ q, kind, from, to }) : null;
   const referrals = tab === "referrals" ? await listReferrals(q, status) : null;
+  const studentTransactions = (transactions?.data ?? []).filter((item) => isStudentWallet(item.account));
+  const studentReferrals = (referrals?.data ?? []).filter((item) => isStudentWallet(item.used_by) && (!item.owner || isStudentWallet(item.owner)));
   const error = overview.error ?? transactions?.error ?? referrals?.error;
   const summary = overview.data?.summary;
-  const filtered = Boolean(q || type || kind || status || from || to);
+  const filtered = Boolean(q || kind || status || from || to);
 
   const kpis = [
     { tone: "teal", icon: WalletCards, label: "Solde total en circulation", value: formatTnd(summary?.total_balance_tnd), hint: `${summary?.with_balance ?? 0} portefeuille${(summary?.with_balance ?? 0) > 1 ? "s" : ""} avec un solde sur ${summary?.wallets ?? 0}` },
@@ -59,7 +61,7 @@ export default async function WalletsPage({ searchParams }: PageProps<"/wallets"
         <div>
           <p className="eyebrow">Étudiants</p>
           <h2>Wallet</h2>
-          <p>Portefeuilles de tous les comptes, chaque mouvement avec le solde avant et après, et les parrainages avec le dossier et le paiement qui les déclenchent.</p>
+          <p>Portefeuilles des étudiants (les clients et l’équipe n’en ont pas), chaque mouvement avec le solde avant et après, et les parrainages avec le dossier et le paiement qui les déclenchent.</p>
         </div>
       </div>
 
@@ -92,12 +94,6 @@ export default async function WalletsPage({ searchParams }: PageProps<"/wallets"
             <span className="sr-only">Rechercher</span>
             <input name="q" defaultValue={q} placeholder={tab === "referrals" ? "Code, nom, email ou dossier" : "Nom, email, téléphone ou code"} />
           </label>
-          {tab === "wallets" && (
-            <Select name="type" defaultValue={type} aria-label="Type de compte">
-              <option value="">Tous les comptes</option>
-              {Object.entries(ACCOUNT_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </Select>
-          )}
           {tab === "transactions" && (
             <>
               <Select name="kind" defaultValue={kind} aria-label="Type de mouvement">
@@ -125,14 +121,14 @@ export default async function WalletsPage({ searchParams }: PageProps<"/wallets"
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
-                  <tr><th>Compte</th><th>Code</th><th>Solde</th><th>Total crédité</th><th>Mouvements</th><th>Parrainages (parrain)</th><th>Code utilisé</th><th>Créé le</th><th><span className="sr-only">Actions</span></th></tr>
+                  <tr><th>Étudiant</th><th>Code</th><th>Solde</th><th>Total crédité</th><th>Mouvements</th><th>Parrainages (parrain)</th><th>Code utilisé</th><th>Créé le</th><th><span className="sr-only">Actions</span></th></tr>
                 </thead>
                 <tbody>
                   {wallets.map((wallet) => {
                     const profile = accountHref(wallet.account);
                     return (
                       <tr key={wallet.user_id}>
-                        <td><AccountCell account={wallet.account} showType /></td>
+                        <td><AccountCell account={wallet.account} /></td>
                         <td className="mono">{wallet.referral_code}</td>
                         <td className="nowrap"><strong>{formatTnd(wallet.balance_tnd)}</strong></td>
                         <td className="nowrap">{formatTnd(wallet.total_credited_tnd)}<small>Départ {formatTnd(wallet.start_amount_tnd)}</small></td>
@@ -155,13 +151,13 @@ export default async function WalletsPage({ searchParams }: PageProps<"/wallets"
           );
         })()}
 
-        {tab === "transactions" && ((transactions?.data ?? []).length === 0
+        {tab === "transactions" && (studentTransactions.length === 0
           ? <p className="panel-empty">{filtered ? "Aucun mouvement ne correspond à ces filtres." : "Aucun mouvement pour le moment."}</p>
-          : <div className="table-scroll"><TransactionsTable items={transactions!.data!} /></div>)}
+          : <div className="table-scroll"><TransactionsTable items={studentTransactions} /></div>)}
 
-        {tab === "referrals" && ((referrals?.data ?? []).length === 0
+        {tab === "referrals" && (studentReferrals.length === 0
           ? <p className="panel-empty">{filtered ? "Aucun parrainage ne correspond à ces filtres." : "Aucun code de parrainage utilisé pour le moment."}</p>
-          : <div className="table-scroll"><ReferralsTable items={referrals!.data!} /></div>)}
+          : <div className="table-scroll"><ReferralsTable items={studentReferrals} /></div>)}
       </section>
 
       {tab === "transactions" && (transactions?.data?.length ?? 0) >= 500 && <p className="form-hint">Affichage limité aux 500 mouvements les plus récents : affine avec les filtres.</p>}

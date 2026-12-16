@@ -19,6 +19,14 @@ export const LISTING_STATUSES = [
   { value: "archived", label: "Archivée", tone: "warning" },
 ] as const;
 
+// House verification (migration 202612120004), separate from publication: only an approved house can be published.
+export const LISTING_VERIFICATION = {
+  pending: { label: "En attente", tone: "warning" },
+  approved: { label: "Approuvée", tone: "success" },
+  rejected: { label: "Rejetée", tone: "danger" },
+} as const;
+export type ListingVerification = keyof typeof LISTING_VERIFICATION;
+
 export const LISTING_GENDERS = [
   { value: "girls", label: "Filles" },
   { value: "boys", label: "Garçons" },
@@ -30,6 +38,7 @@ export const LISTING_GENDERS = [
 export const FEATURE_KINDS = [
   { value: "nearby", label: "À proximité", add: "Ajouter une proximité", input: "minutes", valueLabel: "Minutes" },
   { value: "equipment", label: "Équipements", add: "Ajouter un équipement", input: "optional", valueLabel: "Précision (optionnelle)" },
+  { value: "trust", label: "Confiance", add: "Ajouter un critère de confiance", input: "none", valueLabel: "" },
   { value: "condition", label: "Conditions", add: "Ajouter une condition", input: "required", valueLabel: "Valeur" },
   { value: "highlight", label: "Mise en avant sur l’accueil", add: "Ajouter une mise en avant", input: "none", valueLabel: "" },
 ] as const;
@@ -120,6 +129,7 @@ export type ListingRow = {
   base_price_tnd?: number;
   listing_type_custom?: string | null;
   status: string;
+  verification_status?: ListingVerification; // migration 202612120004
   available_places: number;
   updated_at: string;
   landlords: { id: string; full_name: string } | null;
@@ -142,6 +152,7 @@ export type ListingDetail = {
   maps_url: string | null; // lien affiché aux étudiants
   private_maps_url?: string | null; // adresse exacte, équipe seulement (listing_private_info)
   listing_type_custom?: string | null; // type saisi quand listing_type = other
+  video_url?: string | null; // vidéo de présentation (migration 202612160005)
   price_tnd: number; // prix affiché = prix saisi + pourcentage AlmaDwell (calculé par la base)
   sale_price_tnd: number | null;
   base_price_tnd?: number; // prix saisi (migration 202611090007)
@@ -155,6 +166,7 @@ export type ListingDetail = {
   hold_slots_available: number;
   available_from: string;
   status: string;
+  verification_status?: ListingVerification; // migration 202612120004
   verified_onsite: boolean;
   address_verified: boolean;
   photos_verified: boolean;

@@ -17,7 +17,7 @@ const BADGE_LABELS: Record<NonNullable<Section["badge"]>, string> = {
   new_students: "nouveaux étudiants depuis ta dernière visite",
   visits_to_confirm: "visites à confirmer",
   active_holds: "options 24 h en cours",
-  cases_need_action: "dossiers à traiter",
+  draft_leases: "contrats étudiants en brouillon",
   draft_client_contracts: "contrats clients en brouillon",
   open_finance_cases: "remboursements et corrections en cours",
 };

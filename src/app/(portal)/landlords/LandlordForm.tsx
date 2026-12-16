@@ -103,7 +103,7 @@ export function LandlordForm({ landlord, markupPct, clientPct }: { landlord?: La
       <div className="form-footer">
         <Checkbox name="is_active" label="Client actif" defaultChecked={v.checked("is_active", landlord?.is_active ?? true)} />
         <div className="form-actions">
-          <Link href="/landlords" className="button-outline">Annuler</Link>
+          <Link href={landlord ? `/landlords/${landlord.id}` : "/landlords"} className="button-outline">Annuler</Link>
           <SubmitButton>{landlord ? "Enregistrer" : "Créer le client"}</SubmitButton>
         </div>
       </div>

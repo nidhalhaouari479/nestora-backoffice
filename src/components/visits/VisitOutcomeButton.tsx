@@ -12,7 +12,7 @@ type Result = { ok: true; message: string } | { ok: false; error: string; field?
 const CHOICES: { value: Outcome; title: string; text: string; icon: typeof CircleSlash }[] = [
   { value: "declined", title: "Il élimine la maison", text: "L’étudiant ne veut pas la louer.", icon: CircleSlash },
   { value: "thinking", title: "Il réfléchit", text: "En attente de sa décision ; tu pourras mettre à jour plus tard.", icon: Hourglass },
-  { value: "booked", title: "Il confirme la location", text: "Montant de réservation obligatoire, reçu facultatif.", icon: KeyRound },
+  { value: "booked", title: "Il confirme la location", text: "Montant de réservation et reçu obligatoires.", icon: KeyRound },
 ];
 
 // "Visite effectuée" (confirmed visit) or "Mettre à jour le résultat" (student still thinking).
@@ -38,6 +38,7 @@ export function VisitOutcomeButton({ visitId, reference, studentName, listingTit
   function submit() {
     if (!outcome) { setError({ message: "Choisis le résultat de la visite." }); return; }
     if (outcome === "booked" && !(Number(amount) > 0)) { setError({ message: "Indique le montant de la réservation.", field: "amount" }); return; }
+    if (outcome === "booked" && !fileRef.current?.files?.[0]) { setError({ message: "Joins le reçu de la réservation.", field: "file" }); return; }
     const formData = new FormData();
     formData.set("id", visitId);
     formData.set("outcome", outcome);
@@ -97,8 +98,9 @@ export function VisitOutcomeButton({ visitId, reference, studentName, listingTit
                   onChange={(event) => setAmount(event.target.value)} required />
               </div>
               <div className={`form-field ${error?.field === "file" ? "has-error" : ""}`}>
-                <label htmlFor="outcome-receipt">Reçu (facultatif)</label>
-                <input id="outcome-receipt" ref={fileRef} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" />
+                <label htmlFor="outcome-receipt">Reçu de la réservation *</label>
+                <input id="outcome-receipt" ref={fileRef} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required
+                  onChange={() => { if (error?.field === "file") setError(undefined); }} />
                 <p className="field-hint">PDF, JPG, PNG ou WebP · 10 Mo max.</p>
               </div>
               <p className="field-hint wide">Un dossier de location et un paiement de réservation sont créés. Le paiement est ensuite vérifié dans « Paiements de réservation ».</p>

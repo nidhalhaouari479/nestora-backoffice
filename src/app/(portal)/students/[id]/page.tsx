@@ -172,24 +172,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
         </Section>
       )}
 
-      {wallet && (
-        <Section title="Mouvements du portefeuille" hint="Chaque crédit avec le solde obtenu." count={wallet.transactions.length} empty="Aucun mouvement.">
-          <table className="data-table">
-            <thead><tr><th>Date</th><th>Type</th><th>Détail</th><th>Montant</th><th>Solde après</th></tr></thead>
-            <tbody>
-              {wallet.transactions.map((item) => (
-                <tr key={item.id}>
-                  <td className="nowrap">{formatDate(item.created_at, true)}</td>
-                  <td><strong>{WALLET_KINDS[item.kind] ?? item.kind}</strong></td>
-                  <td>{item.label}</td>
-                  <td className="nowrap">{Number(item.amount_tnd) > 0 ? "+" : ""}{formatTnd(item.amount_tnd)}</td>
-                  <td className="nowrap">{formatTnd(item.balance_after_tnd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Section>
-      )}
+      
 
       <Section title="Favoris" hint="Maisons enregistrées par l’étudiant." count={favorites.length} empty="Aucun favori.">
         <table className="data-table">

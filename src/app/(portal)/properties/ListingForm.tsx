@@ -4,11 +4,12 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { FEATURE_KINDS, LISTING_GENDERS, LISTING_STATUSES, LISTING_TYPES, markedUpPrice, clientNetPrice, type Faculty, type Feature, type Landlord, type ListingDetail } from "@/lib/catalog-shared";
-import { Checkbox, Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
+import { Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
 import { saveListingAction } from "./actions";
 import { FeatureSection } from "./FeatureSection";
 import { QuickLandlordDialog } from "./QuickDialogs";
 import { PhotoPicker } from "./PhotoPicker";
+import { VideoPicker } from "./VideoPicker";
 import { Select } from "@/components/admin/Select";
 
 type Props = {
@@ -19,11 +20,6 @@ type Props = {
   markupPct: number;
   clientPct: number;
 };
-
-const TRUST = [
-  ["verified_onsite", "Visité sur place"], ["address_verified", "Adresse vérifiée"],
-  ["photos_verified", "Photos vérifiées"], ["landlord_verified", "Bailleur vérifié"],
-] as const;
 
 export function ListingForm({ listing, landlords, faculties, features, markupPct, clientPct }: Props) {
   const [state, action] = useActionState(saveListingAction, undefined);
@@ -46,7 +42,9 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
     <FeatureSection key={kind.value} kind={kind} features={features.filter((feature) => feature.kind === kind.value)}
       selected={selectedFeatures} valueFor={featureValue} errors={errors} />
   );
-  const [nearbyKind, equipmentKind, conditionKind, highlightKind] = FEATURE_KINDS;
+  // Publishing needs an approved verification (enforced by the database, migration 202612120004).
+  const approved = listing?.verification_status === "approved";
+  const kindOf =(value: (typeof FEATURE_KINDS)[number]["value"]) => FEATURE_KINDS.find((kind) => kind.value === value)!;
   const visibleFaculties = useMemo(() => {
     const term = facultyQuery.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     return faculties.filter((faculty) => !term || `${faculty.short_name ?? ""} ${faculty.name}`.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(term));
@@ -55,7 +53,8 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
   const [extraLandlords, setExtraLandlords] = useState<Props["landlords"]>([]);
   const [landlordId, setLandlordId] = useState(() => v.text("landlord_id", listing?.landlord_id));
   const [landlordDialog, setLandlordDialog] = useState(false);
-  const activeLandlords = [...landlords, ...extraLandlords].filter((landlord) => landlord.is_active || landlord.id === listing?.landlord_id);
+  // Deduped: the quick-create action revalidates the page, so a new client can also come back in `landlords`.
+  const activeLandlords = [...new Map([...landlords, ...extraLandlords].map((landlord) => [landlord.id, landlord])).values()].filter((landlord) => landlord.is_active || landlord.id === listing?.landlord_id);
 
   return (
     <form action={action} className="panel form-panel" noValidate>
@@ -116,9 +115,12 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
             <input id="listing_type_custom" name="listing_type_custom" maxLength={60} defaultValue={v.text("listing_type_custom", listing?.listing_type_custom)} placeholder="Duplex, villa, chambre chez l’habitant…" autoFocus />
           </Field>
         )}
-        <Field label="Statut" name="status" error={errors.status} hint="Seules les maisons publiées sont visibles par les étudiants">
+        <Field label="Statut" name="status" error={errors.status}
+          hint={approved ? "Seules les maisons publiées sont visibles par les étudiants" : "« Publiée » s’active une fois la vérification approuvée (tableau Maisons)."}>
           <Select id="status" name="status" defaultValue={v.text("status", listing?.status ?? "draft")}>
-            {LISTING_STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+            {LISTING_STATUSES.map((status) => (
+              <option key={status.value} value={status.value} disabled={status.value === "published" && !approved && listing?.status !== "published"}>{status.label}</option>
+            ))}
           </Select>
         </Field>
         <fieldset className={`form-field wide ${errors.gender ? "has-error" : ""}`}>
@@ -200,24 +202,24 @@ export function ListingForm({ listing, landlords, faculties, features, markupPct
         </Field>
       </div>
 
-      {featureSection(equipmentKind)}
+      {featureSection(kindOf("equipment"))}
 
-      <h3 className="form-section-title">Confiance</h3>
+      {featureSection(kindOf("trust"))}
       <div className="form-grid four">
-        <div className="check-grid trust-grid">
-          {TRUST.map(([name, label]) => <Checkbox key={name} name={name} label={label} defaultChecked={v.checked(name, listing?.[name])} />)}
-        </div>
         <Field label="Housing Confidence (0-100)" name="confidence_score" error={errors.confidence_score}>
           <input id="confidence_score" name="confidence_score" type="number" min={0} max={100} defaultValue={v.text("confidence_score", listing?.confidence_score)} />
         </Field>
       </div>
 
-      {featureSection(nearbyKind)}
-      {featureSection(conditionKind)}
-      {featureSection(highlightKind)}
+      {featureSection(kindOf("nearby"))}
+      {featureSection(kindOf("condition"))}
+      {featureSection(kindOf("highlight"))}
 
       <h3 className="form-section-title">Photos</h3>
       <PhotoPicker saved={savedPhotos} error={errors.photos} />
+
+      <h3 className="form-section-title">Vidéo</h3>
+      <VideoPicker saved={v.text("video_url", listing?.video_url) || null} error={errors.video_url} />
 
       <div className="form-footer">
         <span />

@@ -8,6 +8,11 @@ export const FLAGGED = "À signaler";
 export type ConditionItem = { label: string; value: string; note: string };
 export type EquipmentItem = { label: string; qty: number; condition: string; note: string };
 export type DraftDocument = { path: string; name: string; at: string };
+// House information checked on site (migration 202612150002): the house sheet + its « Informations complémentaires ».
+export type HouseFact = { key: string; group: "existing" | "extra"; label: string; value: string };
+export type HouseCheck = { key: string; label: string; value: string; checked: boolean };
+export type Remark = { label: string; value: string };
+export const REMARK_LIMITS = { rows: 30, label: 60, value: 300 } as const;
 
 export type MoveIn = {
   lease_contract_id: string;
@@ -33,6 +38,9 @@ export type MoveIn = {
   keys_count: number;
   keys_ack: boolean;
   completed_at: string | null;
+  // House checks and free remarks (migration 202612150002) — absent before it is applied.
+  house_checks?: HouseCheck[];
+  remarks?: Remark[];
   // Student journey (migration 202612080030) — absent before it is applied.
   contract_version?: number;
   contract_shared_at?: string | null;
@@ -87,8 +95,16 @@ export function equipmentComplete(items: EquipmentItem[]) {
   return items.length > 0 && items.every((item) => item.label.trim() && item.qty > 0 && item.condition && (item.condition !== FLAGGED || item.note.trim()));
 }
 
-// The eight checks of the closing step, in the order shown.
-export function moveInChecks(moveIn: MoveIn, context: { paymentOk: boolean; signedDocument: boolean }): [string, boolean][] {
+// Every fact of the house is ticked (by key) in the saved checks.
+export function houseChecked(facts: HouseFact[], checks: HouseCheck[] | undefined) {
+  const ticked = new Set((checks ?? []).filter((check) => check.checked).map((check) => check.key));
+  return facts.every((fact) => ticked.has(fact.key));
+}
+
+// The checks of the closing step, in the order shown. The house check is added once migration 202612150002 is applied.
+export function moveInChecks(moveIn: MoveIn, context: { paymentOk: boolean; signedDocument: boolean; houseFacts?: HouseFact[] }): [string, boolean][] {
+  const house: [string, boolean][] = moveIn.house_checks !== undefined && context.houseFacts?.length
+    ? [["Informations de la maison vérifiées sur place", houseChecked(context.houseFacts, moveIn.house_checks)]] : [];
   return [
     ["Réservation sécurisée et paiement confirmé", context.paymentOk],
     ["Rendez-vous unique confirmé", Boolean(moveIn.confirmed_at)],
@@ -96,6 +112,7 @@ export function moveInChecks(moveIn: MoveIn, context: { paymentOk: boolean; sign
     ["Signatures étudiant et propriétaire", moveIn.student_signed && moveIn.landlord_signed],
     ["État des lieux complet", conditionComplete(moveIn.condition_items)],
     ["Inventaire et équipements contrôlés", equipmentComplete(moveIn.equipment_items)],
+    ...house,
     ["Constat et état des lieux reconnus", moveIn.student_inspection_ack && moveIn.staff_inspection_ack],
     ["Clés comptées et remise reconnue", moveIn.keys_count > 0 && moveIn.keys_ack],
   ];

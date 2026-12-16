@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const nextBin = require.resolve("next/dist/bin/next");
 const nodeOptions = [process.env.NODE_OPTIONS, "--max-http-header-size=65536"].filter(Boolean).join(" ");
 
-const child = spawn(process.execPath, [nextBin, "dev", "-p", "3001", ...process.argv.slice(2)], {
+const child = spawn(process.execPath, [nextBin, "dev", "-p", "3002", ...process.argv.slice(2)], {
   stdio: "inherit",
   env: { ...process.env, NODE_OPTIONS: nodeOptions },
 });

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth/session";
-import { getClientCommissionPct, getLandlord, getListingMarkupPct } from "@/lib/catalog";
-import { todayInTunis } from "@/lib/calendar";
+import { getLandlord } from "@/lib/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { activeContract, loadLandlordRecords, studentContacts } from "@/lib/landlord-records";
 import { LANDLORD_MODES } from "@/lib/landlord-shared";
@@ -10,10 +9,10 @@ import { ContractActions, ContractErrorNotice } from "@/components/landlord/Team
 import { ContractSummary, ContractsTable, LeasesTable, ModePill, TablePanel } from "@/components/landlord/Records";
 import { Flash } from "@/components/admin/Flash";
 import { LandlordTabs } from "../../LandlordTabs";
-import { NewContractForm, NewLeaseForm, type LeaseCase, type LeaseHouse } from "./ContractForms";
 
 export const metadata: Metadata = { title: "Contrats du client" };
 
+// Read-and-act view of one client's contracts. New contracts are created from Contrats clients / Contrats étudiants.
 export default async function LandlordContractsPage({ params, searchParams }: PageProps<"/landlords/[id]/contracts">) {
   const staff = await requireStaff("landlords");
   const { id } = await params;
@@ -22,22 +21,11 @@ export default async function LandlordContractsPage({ params, searchParams }: Pa
   const canManage = staff.permissions.includes("landlords.manage");
   const query = await searchParams;
 
-  const supabase = await createSupabaseServerClient();
-  const [records, housesResult, markupPct] = await Promise.all([
-    loadLandlordRecords(supabase, landlord.id),
-    supabase.from("listings").select("*").eq("landlord_id", landlord.id).order("title"),
-    getListingMarkupPct(),
-  ]);
-  const houses = (housesResult.data ?? []) as LeaseHouse[];
-  const { data: caseRows } = houses.length
-    ? await supabase.from("rental_cases").select("id, reference, student_name, listing_id, status").in("listing_id", houses.map((house) => house.id)).neq("status", "cancelled").order("created_at", { ascending: false })
-    : { data: [] };
-  const cases = (caseRows ?? []) as LeaseCase[];
+  const records = await loadLandlordRecords(await createSupabaseServerClient(), landlord.id);
   // The team sees every detail; the client portal filters by type.
   const contacts = await studentContacts(records.leases.map((lease) => lease.student_id ?? ""), "direct");
   const current = activeContract(records.contracts);
   const mode = landlord.management_mode ?? "delegated";
-  const today = todayInTunis();
 
   return (
     <div className="page">
@@ -68,14 +56,12 @@ export default async function LandlordContractsPage({ params, searchParams }: Pa
         <ContractsTable contracts={records.contracts}
           action={canManage ? (contract) => <ContractActions kind="client" landlordId={landlord.id} id={contract.id} status={contract.status} returnTo={`/landlords/${landlord.id}/contracts`} hasDocument={Boolean(contract.document_url)} /> : undefined} />
       </TablePanel>
-      {canManage && <NewContractForm landlordId={landlord.id} mode={mode} markupPct={markupPct} clientPct={await getClientCommissionPct()} today={today} />}
 
       <TablePanel title="Contrats avec les étudiants" hint={`${LANDLORD_MODES[mode].signer}. Seuls les contrats « En vigueur » génèrent des lignes dans Finances.`}
         count={records.leases.length} empty="Aucun contrat étudiant.">
         <LeasesTable leases={records.leases} contacts={contacts}
           action={canManage ? (lease) => <ContractActions kind="lease" landlordId={landlord.id} id={lease.id} status={lease.status} returnTo={`/landlords/${landlord.id}/contracts`} hasDocument={Boolean(lease.document_url)} /> : undefined} />
       </TablePanel>
-      {canManage && <NewLeaseForm landlordId={landlord.id} mode={mode} houses={houses} cases={cases} today={today} markupPct={markupPct} clientPct={await getClientCommissionPct()} />}
     </div>
   );
 }

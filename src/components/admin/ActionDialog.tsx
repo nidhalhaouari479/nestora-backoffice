@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { type ReactNode, startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import type { ActionState } from "@/lib/forms";
@@ -19,14 +19,19 @@ function useDialogKeys(open: boolean, setOpen: (open: boolean) => void, bodyRef:
 
 // Button + popup holding a real <form>. The form is submitted by hand (no automatic reset), so the
 // chosen file and the typed values stay in place when the server returns an error.
+// Controlled mode (open + onOpenChange): no button of its own, opened from elsewhere (e.g. a RowMenu item).
 export function ActionDialog({
   label, buttonClass = "button-outline", disabled = false, buttonTitle, title, description, action, submitLabel, cancelLabel = "Annuler",
-  footerNote, danger = false, wide = false, submitDisabled = false, children,
+  footerNote, danger = false, wide = false, submitDisabled = false, open: openProp, onOpenChange, children,
 }: {
-  label: ReactNode; buttonClass?: string; disabled?: boolean; buttonTitle?: string; title: string; description?: string; action: DialogAction;
-  submitLabel: ReactNode; cancelLabel?: string; footerNote?: ReactNode; danger?: boolean; wide?: boolean; submitDisabled?: boolean; children: (state: ActionState) => ReactNode;
+  label?: ReactNode; buttonClass?: string; disabled?: boolean; buttonTitle?: string; title: string; description?: string; action: DialogAction;
+  submitLabel: ReactNode; cancelLabel?: string; footerNote?: ReactNode; danger?: boolean; wide?: boolean; submitDisabled?: boolean;
+  open?: boolean; onOpenChange?: (open: boolean) => void; children: (state: ActionState) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : innerOpen;
+  const setOpen = useCallback((next: boolean) => (controlled ? onOpenChange?.(next) : setInnerOpen(next)), [controlled, onOpenChange]);
   const [state, dispatch, pending] = useActionState(action, undefined);
   const wasPending = useRef(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -35,7 +40,7 @@ export function ActionDialog({
   useEffect(() => {
     if (wasPending.current && !pending && !state?.error) setOpen(false);
     wasPending.current = pending;
-  }, [pending, state]);
+  }, [pending, state, setOpen]);
 
   useDialogKeys(open, setOpen, bodyRef);
 
@@ -45,7 +50,7 @@ export function ActionDialog({
 
   return (
     <>
-      <button type="button" className={buttonClass} onClick={() => setOpen(true)} disabled={disabled} title={buttonTitle}>{label}</button>
+      {!controlled && <button type="button" className={buttonClass} onClick={() => setOpen(true)} disabled={disabled} title={buttonTitle}>{label}</button>}
       {open && createPortal(
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}>
           <form className={`modal ${wide ? "modal-md" : "modal-sm"}`} role="dialog" aria-modal="true" aria-labelledby="action-dialog-title" noValidate

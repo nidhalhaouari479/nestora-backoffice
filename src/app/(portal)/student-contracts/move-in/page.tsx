@@ -8,7 +8,7 @@ import { loadLandlordRecords } from "@/lib/landlord-records";
 import { LANDLORD_MODES, money } from "@/lib/landlord-shared";
 import { eventStamp, loadContractEvents } from "@/lib/contract-events";
 import { signContractDocuments } from "@/lib/storage";
-import { casesWithVerifiedPayment, loadMoveIns } from "@/lib/move-in";
+import { casesWithVerifiedPayment, loadHouseFacts, loadMoveIns } from "@/lib/move-in";
 import { STAGE_LABEL, emptyMoveIn, moveInChecks, moveInStage, type MoveInStage } from "@/lib/move-in-shared";
 import { Flash } from "@/components/admin/Flash";
 import { Select } from "@/components/admin/Select";
@@ -131,15 +131,16 @@ async function MoveInDetail({ item, paymentAuto, staffList, staffName, canManage
   item: Item; paymentAuto: boolean; staffList: { id: string; name: string }[]; staffName: string; canManage: boolean;
 }) {
   const { lease, moveIn, stage } = item;
-  const [events, drafts] = await Promise.all([
+  const [events, drafts, houseFacts] = await Promise.all([
     loadContractEvents("lease", lease.id),
     signContractDocuments(moveIn.draft_documents.map((doc) => doc.path)),
+    loadHouseFacts(await createSupabaseServerClient(), lease.listing_id),
   ]);
   const completed = stage === "completed";
   const confirmed = Boolean(moveIn.confirmed_at);
   const locked = !canManage || completed;
   const paymentOk = paymentAuto || moveIn.payment_verified;
-  const checks = moveInChecks(moveIn, { paymentOk, signedDocument: Boolean(lease.document_url) });
+  const checks = moveInChecks(moveIn, { paymentOk, signedDocument: Boolean(lease.document_url), houseFacts });
   const done = checks.filter(([, ok]) => ok).length;
   const step = completed ? 4 : confirmed ? 2 : moveIn.doc_ready ? 1 : 0;
   const lastDraft = moveIn.draft_documents.at(-1);
@@ -220,10 +221,11 @@ async function MoveInDetail({ item, paymentAuto, staffList, staffName, canManage
           <div><h3>3. Sur place — un seul événement, le même jour</h3><p>{confirmed ? "Signature, état des lieux, inventaire et clés." : "S’ouvre une fois le rendez-vous confirmé."}</p></div>
           <span className={`pill ${completed ? "pill-success" : "pill-info"}`}>{completed ? "Terminé" : "À réaliser au rendez-vous"}</span>
         </header>
-        <OnSiteForm key={`o-${lease.id}`} leaseId={lease.id} disabled={locked || !confirmed} signedName={lease.document_url ? "Contrat signé enregistré" : null} photoCount={moveIn.photo_paths.length}
+        <OnSiteForm key={`o-${lease.id}`} leaseId={lease.id} listingId={lease.listing_id} houseFacts={houseFacts} disabled={locked || !confirmed} signedName={lease.document_url ? "Contrat signé enregistré" : null} photoCount={moveIn.photo_paths.length}
           values={{
             studentSigned: moveIn.student_signed, landlordSigned: moveIn.landlord_signed, condition: moveIn.condition_items, equipment: moveIn.equipment_items, notes: moveIn.notes,
             studentAck: moveIn.student_inspection_ack, staffAck: moveIn.staff_inspection_ack, keys: moveIn.keys_count, keysAck: moveIn.keys_ack,
+            houseChecks: moveIn.house_checks, remarks: moveIn.remarks,
           }}
           closing={(
             <div className="closing-check">

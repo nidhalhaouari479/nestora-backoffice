@@ -12,6 +12,35 @@ export function validatePhoto(file: File) {
 }
 
 // ---------------------------------------------------------------------------
+// Listing videos: too large for a server action, so the browser sends the file straight to the
+// public bucket through a one-time signed upload link created here (after the permission check).
+// ---------------------------------------------------------------------------
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+export const VIDEO_FOLDER = "listings-videos";
+
+export function validateVideo(type: string, size: number) {
+  if (!VIDEO_TYPES[type]) return "Formats acceptés : MP4, WebM ou MOV.";
+  if (!Number.isFinite(size) || size <= 0) return "Fichier vidéo vide.";
+  if (size > MAX_VIDEO_BYTES) return "La vidéo doit faire moins de 50 Mo. Compresse-la ou raccourcis-la.";
+  return null;
+}
+
+export async function createVideoUpload(type: string) {
+  const path = `${VIDEO_FOLDER}/${new Date().toISOString().slice(0, 7)}/${randomUUID()}.${VIDEO_TYPES[type]}`;
+  const storage = getSupabaseAdmin().storage.from(MEDIA_BUCKET);
+  const { data, error } = await storage.createSignedUploadUrl(path);
+  if (error || !data) throw new Error(error?.message ?? "Lien d’envoi indisponible.");
+  return { signedUrl: data.signedUrl, publicUrl: storage.getPublicUrl(path).data.publicUrl };
+}
+
+// Only videos sent through createVideoUpload() can be saved on a listing.
+export function isListingVideoUrl(url: string) {
+  const prefix = getSupabaseAdmin().storage.from(MEDIA_BUCKET).getPublicUrl(`${VIDEO_FOLDER}/`).data.publicUrl;
+  return url.startsWith(prefix) && /^\d{4}-\d{2}\/[0-9a-f-]{36}\.(mp4|webm|mov)$/.test(url.slice(prefix.length));
+}
+
+// ---------------------------------------------------------------------------
 // Signed contracts: private bucket, read through short-lived signed URLs only.
 // ---------------------------------------------------------------------------
 export const CONTRACTS_BUCKET = "contract-documents";

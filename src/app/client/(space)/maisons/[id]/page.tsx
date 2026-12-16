@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, ExternalLink, MapPin, X } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, MapPin } from "lucide-react";
 import { requireLandlord } from "@/lib/auth/landlord";
 import {
   CLIENT_HOUSE_STATES, LISTING_STATUS, PENDING_VISIT, TENANT_ACTIVE,
   getClientHouse, listClientHouseRequests, listClientTenants, listClientVisits,
 } from "@/lib/client-portal";
+import { requestStatus } from "@/lib/client-requests-shared";
 import { FEATURE_KINDS, LISTING_GENDERS, listingTypeLabel } from "@/lib/catalog-shared";
 import { todayInTunis } from "@/lib/calendar";
 import { ChangeRequestButton, HouseStateControl } from "@/components/landlord/HouseControls";
@@ -36,12 +37,8 @@ export default async function ClientHousePage({ params }: PageProps<"/client/mai
   const houseVisits = visits.filter((visit) => visit.listing_id === house.id);
   const status = LISTING_STATUS[house.status] ?? { label: house.status, tone: "neutral" };
   const gender = LISTING_GENDERS.find((item) => item.value === house.gender)?.label ?? house.gender;
-  const checks = [
-    { label: "Visitée sur place", ok: house.verified_onsite },
-    { label: "Adresse vérifiée", ok: house.address_verified },
-    { label: "Photos vérifiées", ok: house.photos_verified },
-    { label: "Propriétaire vérifié", ok: house.landlord_verified },
-  ];
+  // « Confiance » items ticked by the team (list managed in Caractéristiques).
+  const checks = house.features.filter((feature) => feature.kind === "trust");
 
   return (
     <div className="page">
@@ -97,7 +94,7 @@ export default async function ClientHousePage({ params }: PageProps<"/client/mai
             </section>
           )}
 
-          {FEATURE_KINDS.map((kind) => {
+          {FEATURE_KINDS.filter((kind) => kind.value !== "trust").map((kind) => {
             const items = house.features.filter((feature) => feature.kind === kind.value);
             if (items.length === 0) return null;
             return (
@@ -132,24 +129,27 @@ export default async function ClientHousePage({ params }: PageProps<"/client/mai
 
           <section className="panel">
             <div className="panel-header"><div><h3>Vérifications AlmaDwell</h3></div></div>
-            <ul className="house-checks">
-              {checks.map((check) => (
-                <li key={check.label} className={check.ok ? "is-ok" : undefined}>{check.ok ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}{check.label}</li>
-              ))}
-            </ul>
+            {checks.length === 0 ? <p className="field-hint">Aucune vérification enregistrée pour le moment.</p> : (
+              <ul className="house-checks">
+                {checks.map((check) => (
+                  <li key={check.name} className="is-ok"><Check size={14} aria-hidden="true" />{check.name}{check.value && <small>{check.value}</small>}</li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="panel">
-            <div className="panel-header"><div><h3>Mes demandes</h3><p>Messages et changements d’état envoyés à l’équipe.</p></div></div>
+            <div className="panel-header"><div><h3>Mes demandes</h3><p>Messages et changements d’état envoyés à l’équipe.</p></div><Link href="/client/demandes" className="text-link">Tout voir</Link></div>
             {requests.length === 0 ? <p className="field-hint">Aucune demande pour cette maison.</p> : (
               <ul className="house-requests">
                 {requests.map((request) => (
                   <li key={request.id}>
                     <div className="house-request-head">
                       <small>{dateTimeFormat.format(new Date(request.created_at))}</small>
-                      <span className={`pill ${request.status === "done" ? "pill-success" : "pill-warning"}`}>{request.status === "done" ? "Traitée" : "En attente"}</span>
+                      <span className={`pill pill-${requestStatus(request.status).tone}`}>{requestStatus(request.status).client}</span>
                     </div>
                     <p>{request.kind === "status" ? `État changé : ${stateLabel(request.from_status)} → ${stateLabel(request.to_status)}` : request.message}</p>
+                    {request.reply && <p className={`request-reply${request.status === "rejected" ? " is-rejected" : ""}`}><span>{request.status === "rejected" ? "Motif du refus" : "Réponse d’AlmaDwell"}</span>{request.reply}</p>}
                   </li>
                 ))}
               </ul>

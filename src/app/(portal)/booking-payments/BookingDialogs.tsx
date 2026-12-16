@@ -102,10 +102,7 @@ export function VerifyDialog({ payment, returnTo, operator, today }: { payment: 
             <FieldBox label="Date de transaction *" htmlFor="v-date">
               <input id="v-date" name="transaction_date" type="date" max={today} defaultValue={value("transaction_date", today)} />
             </FieldBox>
-            <FieldBox label="Référence bancaire / prestataire *" htmlFor="v-ref">
-              <input id="v-ref" name="bank_reference" maxLength={60} placeholder="Référence de la transaction" defaultValue={value("bank_reference")} />
-            </FieldBox>
-            <FieldBox label="Méthode *" htmlFor="v-method">
+            <FieldBox label="Méthode *" htmlFor="v-method" wide>
               <Select id="v-method" name="method" defaultValue={value("method")}>
                 <option value="">Choisir une méthode</option>
                 {VERIFY_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
@@ -147,8 +144,9 @@ export function AnomalyDialog({ payment, returnTo }: { payment: BookingPaymentVi
 }
 
 export function ReconciliationDialog({ payment }: { payment: BookingPaymentView }) {
+  // The bank / provider reference is no longer asked: only shown on payments checked before.
   const rows: [string, string][] = [
-    ["Référence indépendante", payment.bankRef ?? "—"],
+    ...(payment.bankRef ? [["Référence indépendante", payment.bankRef] as [string, string]] : []),
     ["Date de la transaction", day(payment.transactionDate)],
     ["Source consultée", payment.source ?? "—"],
     ["Méthode", payment.method ?? "—"],

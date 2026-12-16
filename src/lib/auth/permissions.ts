@@ -21,7 +21,7 @@ export type Section = {
   icon: NavIcon;
   // Red circle in the sidebar: a key of NavCounts (lib/ops.ts).
   badge?: "open_tasks" | "my_tasks" | "payments_to_verify" | "verifications_pending" | "client_requests_open" | "landlords_to_verify"
-    | "draft_listings" | "new_students" | "visits_to_confirm" | "active_holds" | "cases_need_action" | "draft_client_contracts" | "open_finance_cases";
+    | "draft_listings" | "new_students" | "visits_to_confirm" | "active_holds" | "draft_leases" | "draft_client_contracts" | "open_finance_cases";
   // The badge counts "new since last visit": it disappears as soon as the section is opened.
   clearOnVisit?: boolean;
   // Shown on the Access Denied screen (AP1A_18).
@@ -61,7 +61,7 @@ export const NAV_GROUPS: { label: string; sections: Section[] }[] = [
   {
     label: "Contrats & finances",
     sections: [
-      { slug: "student-contracts", label: "Contrats étudiants", permission: "landlords.view", icon: "file", badge: "cases_need_action", deniedAction: "de consulter les contrats avec les étudiants" },
+      { slug: "student-contracts", label: "Contrats étudiants", permission: "landlords.view", icon: "file", badge: "draft_leases", deniedAction: "de consulter les contrats avec les étudiants" },
       { slug: "client-contracts", label: "Contrats clients", permission: "landlords.view", icon: "file", badge: "draft_client_contracts", deniedAction: "de consulter les contrats avec les clients" },
       { slug: "booking-payments", label: "Paiements de réservation", permission: "payments.view", icon: "file", badge: "payments_to_verify", deniedAction: "de consulter les paiements de réservation" },
       { slug: "rents", label: "Loyers mensuels", permission: "landlord_finance.manage", icon: "file", deniedAction: "de consulter les loyers mensuels" },

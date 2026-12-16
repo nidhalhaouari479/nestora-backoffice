@@ -1,12 +1,12 @@
 "use client";
 
-import { type ReactNode, useActionState, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { ActionState } from "@/lib/forms";
 import { ActionDialog } from "@/components/admin/ActionDialog";
-import { Field, FormError, SubmitButton, useValues } from "@/components/admin/FormKit";
+import { Field, useValues } from "@/components/admin/FormKit";
 import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, LANDLORD_MODES, type LandlordMode } from "@/lib/landlord-shared";
 import { markedUpPrice, clientNetPrice } from "@/lib/catalog-shared";
-import { createLandlordContractAction, createLeaseContractAction } from "../../records-actions";
+import { createLeaseContractAction } from "../../records-actions";
 import { Select } from "@/components/admin/Select";
 
 function StatusSelect({ value }: { value: string }) {
@@ -16,49 +16,6 @@ function StatusSelect({ value }: { value: string }) {
         <option key={status} value={status}>{CONTRACT_STATUS[status].label}</option>
       ))}
     </Select>
-  );
-}
-
-// New contract between the client and AlmaDwell. Its type is the client's current type.
-export function NewContractForm({ landlordId, mode, markupPct, clientPct, today }: { landlordId: string; mode: LandlordMode; markupPct: number; clientPct: number; today: string }) {
-  const [state, action] = useActionState(createLandlordContractAction, undefined);
-  const errors = state?.fieldErrors ?? {};
-  const v = useValues(state);
-  const info = LANDLORD_MODES[mode];
-
-  return (
-    <form action={action} className="panel form-panel" noValidate>
-      <input type="hidden" name="landlord_id" value={landlordId} />
-      <h3 className="form-section-title">Nouveau contrat avec AlmaDwell · {info.label}</h3>
-      <FormError state={state} />
-      <p className="field-hint">{info.summary} Un contrat « En vigueur » remplace le précédent.</p>
-      <div className="form-grid four">
-        <div className="form-field computed-price">
-          <label htmlFor="contract_pct">Part AlmaDwell (Réglages)</label>
-          <output id="contract_pct">+{markupPct} % · −{clientPct} %</output>
-          <p className="field-hint">+ ajouté au prix payé par l’étudiant · − retenu sur le prix saisi du client.</p>
-        </div>
-        <Field label="Début *" name="start_date" error={errors.start_date}>
-          <input id="start_date" name="start_date" type="date" defaultValue={v.text("start_date", today)} required />
-        </Field>
-        <Field label="Fin (optionnel)" name="end_date" error={errors.end_date}>
-          <input id="end_date" name="end_date" type="date" defaultValue={v.text("end_date")} />
-        </Field>
-        <Field label="Statut" name="status">
-          <StatusSelect value={v.text("status", "active")} />
-        </Field>
-        <Field label="Signé le" name="signed_on" error={errors.signed_on}>
-          <input id="signed_on" name="signed_on" type="date" defaultValue={v.text("signed_on")} />
-        </Field>
-        <Field label="Contrat signé (PDF ou photo)" name="document" error={errors.document} hint="Obligatoire pour « En vigueur ». 10 Mo max.">
-          <input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" />
-        </Field>
-        <Field label="Notes" name="notes" wide>
-          <input id="notes" name="notes" defaultValue={v.text("notes")} placeholder="Conditions particulières…" />
-        </Field>
-      </div>
-      <div className="form-actions"><SubmitButton>Créer le contrat</SubmitButton></div>
-    </form>
   );
 }
 
@@ -90,19 +47,6 @@ export type LeaseCase = { id: string; reference: string; student_name: string; l
 // New lease with a student. Linking a rental case fills in the student and the house.
 // Without landlordId (page « Contrats étudiants »), the client is the owner of the chosen house.
 type LeaseProps = { landlordId?: string; mode?: LandlordMode; houses: LeaseHouse[]; cases: LeaseCase[]; today: string; markupPct: number; clientPct: number; returnTo?: string };
-
-// Panel form (fiche client → Contrats).
-export function NewLeaseForm(props: LeaseProps) {
-  const [state, action] = useActionState(createLeaseContractAction, undefined);
-  return (
-    <form id="nouveau-contrat-etudiant" action={action} className="panel form-panel" noValidate>
-      <h3 className="form-section-title">Nouveau contrat avec un étudiant</h3>
-      <FormError state={state} />
-      <LeaseFields {...props} state={state} />
-      {props.houses.length > 0 && <div className="form-actions"><SubmitButton>Créer le contrat étudiant</SubmitButton></div>}
-    </form>
-  );
-}
 
 // Popup (page « Contrats étudiants »).
 export function NewLeaseDialog({ label, buttonClass = "button-dark", ...props }: LeaseProps & { label: ReactNode; buttonClass?: string }) {

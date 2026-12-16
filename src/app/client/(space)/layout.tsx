@@ -1,5 +1,5 @@
 import { requireLandlord } from "@/lib/auth/landlord";
-import { countPendingVisits } from "@/lib/client-portal";
+import { countPendingVisits, countUnseenReplies } from "@/lib/client-portal";
 import { formatToday } from "@/lib/ops";
 import { PortalShell } from "@/components/portal/PortalShell";
 import type { NavGroup } from "@/components/portal/nav";
@@ -7,7 +7,7 @@ import type { NavGroup } from "@/components/portal/nav";
 // Client portal shell: same design as the team portal, with the client's own menu.
 export default async function ClientSpaceLayout({ children }: LayoutProps<"/client">) {
   const account = await requireLandlord();
-  const pending = await countPendingVisits(account.id);
+  const [pending, replies] = await Promise.all([countPendingVisits(account.id), countUnseenReplies(account.id)]);
   const groups: NavGroup[] = [
     {
       label: "Mon espace",
@@ -22,6 +22,7 @@ export default async function ClientSpaceLayout({ children }: LayoutProps<"/clie
       items: [
         { href: "/client/maisons", label: "Mes maisons", icon: "home" },
         { href: "/client/locataires", label: "Mes locataires", icon: "users" },
+        { href: "/client/demandes", label: "Mes demandes", icon: "megaphone", badge: replies, badgeLabel: "Nouvelles réponses d’AlmaDwell", clearOnVisit: true },
       ],
     },
     {

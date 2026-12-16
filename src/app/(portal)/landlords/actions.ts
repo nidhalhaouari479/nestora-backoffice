@@ -66,7 +66,7 @@ export async function saveLandlordAction(_state: ActionState, formData: FormData
   if (portal.error) return { error: `Client enregistré, mais l’accès au portail n’a pas pu être mis à jour : ${portal.error}`, fieldErrors: portal.field ? { [portal.field]: portal.error } : undefined, values: keptValues(formData) };
   await audit(id ? "landlord_updated" : "landlord_created", staff.userId, "landlords", { landlord_id: savedId });
   revalidatePath("/landlords");
-  redirect(`/landlords?saved=${id ? "updated" : "created"}`);
+  redirect(id ? `/landlords/${savedId}?saved=updated` : "/landlords?saved=created");
 }
 
 // Client portal account: e-mail + password chosen by the team (no e-mailed code).
@@ -104,11 +104,11 @@ async function syncPortalAccount(landlordId: string, email: string | null, passw
 }
 
 // ---------------------------------------------------------------------------
-// Client list: one click on a pill changes the state (no form).
+// Client list: state changed in place (no form).
 // ---------------------------------------------------------------------------
 type QuickResult = { error?: string };
 
-const NEXT_VERIFICATION = { approved: "pending", pending: "rejected", rejected: "approved" } as const;
+const VERIFICATION_STATES = ["approved", "pending", "rejected"] as const;
 
 // Actif ↔ Inactif.
 export async function toggleLandlordActiveAction(id: string): Promise<QuickResult> {
@@ -125,15 +125,16 @@ export async function toggleLandlordActiveAction(id: string): Promise<QuickResul
   return {};
 }
 
-// Approuvé → À vérifier → Refusé → Approuvé.
-export async function cycleLandlordVerificationAction(id: string): Promise<QuickResult> {
+// Verification state picked in the list's select (Approuvé / À vérifier / Refusé).
+export async function setLandlordVerificationAction(id: string, next: string): Promise<QuickResult> {
   const staff = await requirePermission("landlords.manage", "landlords");
+  if (!(VERIFICATION_STATES as readonly string[]).includes(next)) return { error: "État de vérification inconnu." };
   const supabase = await createSupabaseServerClient();
   const { data, error: readError } = await supabase.from("landlords").select("verification_status").eq("id", id).maybeSingle();
   if (readError) return { error: "Vérification indisponible : applique la migration 202611250008_landlord_verification.sql." };
-  const current = (data as { verification_status?: keyof typeof NEXT_VERIFICATION } | null)?.verification_status;
+  const current = (data as { verification_status?: string } | null)?.verification_status;
   if (!current) return { error: "Client introuvable." };
-  const next = NEXT_VERIFICATION[current] ?? "pending";
+  if (current === next) return {};
   const { error } = await supabase.from("landlords")
     .update({ verification_status: next, verification_updated_at: new Date().toISOString(), verification_updated_by: staff.userId } as never).eq("id", id);
   if (error) return { error: "Changement impossible. Vérifie tes droits et réessaie." };

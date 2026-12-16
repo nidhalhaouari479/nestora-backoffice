@@ -122,7 +122,7 @@ export async function getWorkspace(userId: string) {
 export type NavCounts = {
   open_tasks: number | null; my_tasks: number | null; payments_to_verify: number | null; verifications_pending: number | null;
   client_requests_open: number | null; landlords_to_verify: number | null; draft_listings: number | null; new_students: number | null;
-  visits_to_confirm: number | null; active_holds: number | null; cases_need_action: number | null; draft_client_contracts: number | null;
+  visits_to_confirm: number | null; active_holds: number | null; draft_leases: number | null; draft_client_contracts: number | null;
   open_finance_cases: number | null; urgent: number;
 };
 
@@ -145,7 +145,7 @@ export async function getNavCounts(permissions: string[], userId: string, studen
   // Every count in a single parallel batch (one round trip instead of two).
   const [
     verifications_pending, client_requests_open, landlords_to_verify, draft_listings, visits_to_confirm, active_holds,
-    cases_need_action, draft_client_contracts, open_finance_cases, my_tasks, new_students, stats, urgent,
+    draft_leases, draft_client_contracts, open_finance_cases, my_tasks, new_students, stats, urgent,
   ] = await Promise.all([
     count(can("verifications.manage"), "student_verifications", (q) => q.eq("status", "pending")),
     count(can("properties.view"), "listing_change_requests", (q) => q.eq("status", "open")),
@@ -153,7 +153,8 @@ export async function getNavCounts(permissions: string[], userId: string, studen
     count(can("properties.view"), "listings", (q) => q.eq("status", "draft")),
     count(can("visits.view"), "visit_requests", (q) => q.in("status", ["requested", "slot_confirmation"])),
     count(can("holds.view"), "holds", (q) => q.eq("status", "active").gt("expires_at", new Date().toISOString())),
-    count(can("landlords.view"), "rental_cases", (q) => q.eq("needs_action", true).not("status", "in", "(closed,cancelled)")),
+    // Same figure as the « Brouillons » card of Contrats étudiants (leases to finalise and sign).
+    count(can("landlords.view"), "lease_contracts", (q) => q.eq("status", "draft")),
     count(can("landlords.view"), "landlord_contracts", (q) => q.eq("status", "draft")),
     count(can("payments.view"), "finance_cases", (q) => q.in("status", ["review", "pending", "approved"])),
     count(can("workspace.view"), "ops_tasks", (q) => q.eq("assignee_id", userId).is("completed_at", null)),
@@ -168,7 +169,7 @@ export async function getNavCounts(permissions: string[], userId: string, studen
 
   return {
     my_tasks, verifications_pending, client_requests_open, landlords_to_verify, draft_listings, new_students,
-    visits_to_confirm, active_holds, cases_need_action, draft_client_contracts, open_finance_cases,
+    visits_to_confirm, active_holds, draft_leases, draft_client_contracts, open_finance_cases,
     open_tasks: commandCenter ? stats?.open_tasks ?? null : null,
     payments_to_verify: commandCenter && can("payments.view") ? stats?.payments_to_verify ?? null : null,
     urgent: urgent ?? 0,

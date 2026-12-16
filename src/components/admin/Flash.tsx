@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   proof: "Justificatif enregistré. Le paiement n'est pas confirmé.",
   reservation_validated: "Réservation validée : le dossier passe en « Contrat en préparation » et l’étudiant est prévenu.",
   verified: "Paiement confirmé après rapprochement indépendant.",
+  verified_contract: "Paiement confirmé. Le contrat étudiant a été créé en brouillon : vérifie ses conditions dans « Contrats étudiants ».",
+  verified_no_contract: "Paiement confirmé, mais le contrat étudiant n’a pas pu être créé automatiquement (motif dans l’historique du paiement). Crée-le depuis « Contrats étudiants ».",
   mismatch: "Écart enregistré. Échéance non marquée payée.",
   duplicate: "Doublon détecté : confirmation bloquée.",
   anomaly: "Anomalie enregistrée sans confirmation de paiement.",

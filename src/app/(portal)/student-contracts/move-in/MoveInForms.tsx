@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import type { ActionState } from "@/lib/forms";
-import { CONDITION_VALUES, EQUIPMENT_VALUES, FLAGGED, type ConditionItem, type EquipmentItem } from "@/lib/move-in-shared";
+import { CONDITION_VALUES, EQUIPMENT_VALUES, FLAGGED, REMARK_LIMITS, type ConditionItem, type EquipmentItem, type HouseCheck, type HouseFact, type Remark } from "@/lib/move-in-shared";
 import { ActionDialog } from "@/components/landlord/ClientContractDialogs";
 import { Select } from "@/components/admin/Select";
 import {
@@ -168,13 +168,24 @@ export function RescheduleDialog({ leaseId, date, time, confirmed }: { leaseId: 
 export type OnSiteValues = {
   studentSigned: boolean; landlordSigned: boolean; condition: ConditionItem[]; equipment: EquipmentItem[]; notes: string;
   studentAck: boolean; staffAck: boolean; keys: number; keysAck: boolean;
+  // undefined before migration 202612150002.
+  houseChecks?: HouseCheck[]; remarks?: Remark[];
 };
 
-export function OnSiteForm({ leaseId, values, disabled, signedName, photoCount, closing }: {
+export function OnSiteForm({ leaseId, values, disabled, signedName, photoCount, closing, houseFacts, listingId }: {
   leaseId: string; values: OnSiteValues; disabled: boolean; signedName: string | null; photoCount: number; closing: ReactNode;
+  houseFacts: HouseFact[]; listingId: string;
 }) {
   const [condition, setCondition] = useState(values.condition);
   const [equipment, setEquipment] = useState(values.equipment);
+  const [ticked, setTicked] = useState(() => new Set((values.houseChecks ?? []).filter((check) => check.checked).map((check) => check.key)));
+  const [remarks, setRemarks] = useState<Remark[]>(values.remarks ?? []);
+  const houseAvailable = values.houseChecks !== undefined;
+  const toggleFact = (key: string) => setTicked((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
   const setRow = <T,>(list: T[], index: number, patch: Partial<T>) => list.map((item, i) => (i === index ? { ...item, ...patch } : item));
 
   return (
@@ -185,6 +196,8 @@ export function OnSiteForm({ leaseId, values, disabled, signedName, photoCount, 
           <>
             <input type="hidden" name="condition_json" value={JSON.stringify(condition)} />
             <input type="hidden" name="equipment_json" value={JSON.stringify(equipment)} />
+            <input type="hidden" name="house_checks_json" value={JSON.stringify([...ticked].map((key) => ({ key })))} />
+            <input type="hidden" name="remarks_json" value={JSON.stringify(remarks)} />
 
             <div className="two-cols">
               <div>
@@ -213,6 +226,40 @@ export function OnSiteForm({ leaseId, values, disabled, signedName, photoCount, 
                 <p className="notice notice-yellow">Le statut « Signé » et la remise des clés sont enregistrés ici, sans créer un autre rendez-vous.</p>
               </div>
             </div>
+
+            <div className="step-subhead">
+              <h4 className="step-subtitle">Informations de la maison</h4>
+              <span className="muted">{houseFacts.filter((fact) => ticked.has(fact.key)).length}/{houseFacts.length} vérifiées</span>
+            </div>
+            {!houseAvailable ? (
+              <p className="notice notice-yellow">Contrôle des informations indisponible : applique la migration 202612150002_move_in_house_checks.sql.</p>
+            ) : houseFacts.length === 0 ? (
+              <p className="field-hint">Fiche maison introuvable.</p>
+            ) : (
+              <>
+                <p className="field-hint">Coche chaque information constatée sur place. Pour corriger une information, modifie la <a href={`/properties/${listingId}/fiche`} className="text-link">fiche maison</a>.</p>
+                {(["existing", "extra"] as const).map((group) => {
+                  const facts = houseFacts.filter((fact) => fact.group === group);
+                  return (
+                    <div key={group} className="house-fact-group">
+                      <h5>{group === "existing" ? "Informations existantes de la maison" : "Informations complémentaires"}</h5>
+                      {facts.length === 0 ? <p className="field-hint">Aucune information complémentaire sur la fiche.</p> : (
+                        <ul className="house-fact-list">
+                          {facts.map((fact) => (
+                            <li key={fact.key} className={ticked.has(fact.key) ? "is-checked" : undefined}>
+                              <label>
+                                <input type="checkbox" checked={ticked.has(fact.key)} disabled={disabled} onChange={() => toggleFact(fact.key)} />
+                                <span><small>{fact.label}</small><strong>{fact.value}</strong></span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </>
+            )}
 
             <div className="step-subhead"><h4 className="step-subtitle">État des lieux du logement</h4><span className="muted">{condition.filter((item) => item.value).length}/{condition.length} contrôles</span></div>
             <div className="table-scroll">
@@ -281,6 +328,41 @@ export function OnSiteForm({ leaseId, values, disabled, signedName, photoCount, 
                 <textarea id="notes" name="notes" rows={2} defaultValue={values.notes} placeholder="Remarque complémentaire…" disabled={disabled} />
               </div>
             </div>
+
+            {houseAvailable && (
+              <>
+                <div className="step-subhead">
+                  <h4 className="step-subtitle">Remarques</h4>
+                  <button type="button" className="button-outline" disabled={disabled || remarks.length >= REMARK_LIMITS.rows}
+                    onClick={() => setRemarks([...remarks, { label: "", value: "" }])}>
+                    <Plus size={15} aria-hidden="true" />Ajouter une remarque
+                  </button>
+                </div>
+                <p className="field-hint">Informations libres constatées pendant l’emménagement (ex. : Compteur électrique → 12 450 kWh).</p>
+                {remarks.length === 0 ? <p className="field-hint">Aucune remarque.</p> : (
+                  <div className={`table-scroll ${errors.remarks ? "has-error" : ""}`}>
+                    <table className="data-table compact-table">
+                      <thead><tr><th>Titre</th><th>Contenu</th><th><span className="sr-only">Retirer</span></th></tr></thead>
+                      <tbody>
+                        {remarks.map((item, index) => (
+                          <tr key={index}>
+                            <td><input value={item.label} maxLength={REMARK_LIMITS.label} aria-label={`Titre de la remarque ${index + 1}`} placeholder="Ex. : Compteur d’eau" disabled={disabled}
+                              onChange={(event) => setRemarks(setRow(remarks, index, { label: event.target.value }))} /></td>
+                            <td><input value={item.value} maxLength={REMARK_LIMITS.value} aria-label={`Contenu de la remarque ${index + 1}`} placeholder="Ex. : 1 234 m³" disabled={disabled}
+                              onChange={(event) => setRemarks(setRow(remarks, index, { value: event.target.value }))} /></td>
+                            <td>
+                              <button type="button" className="icon-button" title="Retirer la remarque" aria-label={`Retirer la remarque ${index + 1}`} disabled={disabled}
+                                onClick={() => setRemarks(remarks.filter((_, i) => i !== index))}><Trash2 size={15} aria-hidden="true" /></button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <FieldError message={errors.remarks} />
+              </>
+            )}
 
             <h4 className="step-subtitle">Constat contradictoire</h4>
             <div className="check-stack">

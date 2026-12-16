@@ -202,7 +202,7 @@ export default async function BookingPaymentsPage({ searchParams }: PageProps<"/
                 <ResultBand status={selected.status} issue={view.issue} />
                 {locked && selected.status === "verified" && (
                   <dl className="fin-strip">
-                    <div><dt>Référence bancaire / PSP</dt><dd>{view.bankRef ?? "—"}</dd></div>
+                    {view.bankRef && <div><dt>Référence bancaire / PSP</dt><dd>{view.bankRef}</dd></div>}
                     <div><dt>Méthode · Date de transaction</dt><dd>{view.method ?? "—"} · {day(view.transactionDate)}</dd></div>
                     <div><dt>Validé par · Date</dt><dd>{view.verifier ?? "—"} · {view.verifiedAt ?? "—"}</dd></div>
                   </dl>

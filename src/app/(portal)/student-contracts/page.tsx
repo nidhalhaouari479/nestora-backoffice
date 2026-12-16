@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getClientCommissionPct, getListingMarkupPct } from "@/lib/catalog";
 import { todayInTunis } from "@/lib/calendar";
 import { loadLandlordRecords } from "@/lib/landlord-records";
-import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, money, periodLabel, type LandlordMode } from "@/lib/landlord-shared";
+import { CONTRACT_STATUS, CONTRACT_STATUS_VALUES, dayLabel, money, periodLabel, type LandlordMode } from "@/lib/landlord-shared";
 import { ModePill, Pill, TablePanel } from "@/components/landlord/Records";
 import { ContractErrorNotice } from "@/components/landlord/TeamActions";
 import { Flash } from "@/components/admin/Flash";
@@ -109,7 +109,7 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
 
       <TablePanel title="Contrats" hint="Ouvre un contrat pour changer son statut, joindre le document signé ou suivre l’emménagement." count={leases.length}
         empty={q || status !== "all" || mode !== "all" ? "Aucun contrat ne correspond à ces filtres." : "Aucun contrat étudiant pour le moment."}>
-        <table className="data-table">
+        <table className="data-table lease-table">
           <thead><tr><th>Référence</th><th>Étudiant</th><th>Maison</th><th>Client</th><th>Loyer étudiant</th><th>Période</th><th>Document</th><th>Statut</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {leases.map((lease) => (
@@ -119,10 +119,10 @@ export default async function StudentContractsPage({ searchParams }: PageProps<"
                 <td>{lease.listing_title}</td>
                 <td><strong>{lease.landlord_name ?? "Client"}</strong><ModePill mode={lease.collected_by} /></td>
                 <td className="nowrap">{money(lease.monthly_rent_tnd)}<small>/ mois</small></td>
-                <td className="nowrap">{periodLabel(lease.start_date, lease.end_date)}</td>
-                <td>{lease.document_url ? <span className="pill pill-neutral"><FileText size={12} aria-hidden="true" />PDF / pièce</span> : <span className="muted">Aucun</span>}</td>
+                <td className="nowrap">{lease.end_date ? <>{dayLabel(lease.start_date)}<small>→ {dayLabel(lease.end_date)}</small></> : periodLabel(lease.start_date, null)}</td>
+                <td>{lease.document_url ? <span className="pill pill-neutral" title="PDF / pièce jointe"><FileText size={12} aria-hidden="true" />Joint</span> : <span className="muted">Aucun</span>}</td>
                 <td><Pill status={CONTRACT_STATUS[lease.status]} /></td>
-                <td className="table-actions"><Link href={`/student-contracts/${lease.id}`} className="button-outline">Voir le contrat</Link></td>
+                <td className="table-actions"><Link href={`/student-contracts/${lease.id}`} className="button-outline button-small" aria-label={`Ouvrir le contrat ${lease.reference}`}>Ouvrir</Link></td>
               </tr>
             ))}
           </tbody>

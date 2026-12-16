@@ -115,7 +115,7 @@ export type VisitOutcomeResult = { ok: true; message: string } | { ok: false; er
 const OUTCOMES = ["declined", "thinking", "booked"] as const;
 
 // "Visite effectuée" popup: the student eliminates the house, takes time to think, or confirms the rental
-// (booking amount required, receipt optional). Note optional in all three cases.
+// (booking amount and receipt required). Note optional in all three cases.
 export async function completeVisitOutcomeAction(formData: FormData): Promise<VisitOutcomeResult> {
   const staff = await requirePermission("visits.view", "visits");
   const id = text(formData, "id");
@@ -130,14 +130,13 @@ export async function completeVisitOutcomeAction(formData: FormData): Promise<Vi
     amount = Number(text(formData, "amount").replace(",", "."));
     if (!Number.isInteger(amount) || amount <= 0) return { ok: false, error: "Indique le montant de la réservation (nombre entier de TND).", field: "amount" };
     const file = proofFile(formData, "receipt");
-    if (file) {
-      const fileError = validateProof(file);
-      if (fileError) return { ok: false, error: fileError, field: "file" };
-      try {
-        proofPath = await uploadProof("booking", id, file);
-      } catch (uploadError) {
-        return { ok: false, error: uploadError instanceof Error ? uploadError.message : "Envoi du reçu impossible.", field: "file" };
-      }
+    if (!file) return { ok: false, error: "Joins le reçu de la réservation (PDF, JPG, PNG ou WebP).", field: "file" };
+    const fileError = validateProof(file);
+    if (fileError) return { ok: false, error: fileError, field: "file" };
+    try {
+      proofPath = await uploadProof("booking", id, file);
+    } catch (uploadError) {
+      return { ok: false, error: uploadError instanceof Error ? uploadError.message : "Envoi du reçu impossible.", field: "file" };
     }
   }
 

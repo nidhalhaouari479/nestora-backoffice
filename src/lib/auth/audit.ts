@@ -8,7 +8,8 @@ export type AuditAction =
   | "feature_created" | "feature_updated" | "feature_deleted" | "visit_confirmed" | "visit_cancelled" | "visit_completed" | "visit_alternatives_proposed" | "reservation_validated" | "settings_updated"
   | "calendar_updated" | "client_login_failed" | "client_login_success" | "client_calendar_updated"
   | "landlord_contract_saved" | "lease_contract_saved" | "landlord_statements_generated" | "landlord_statement_updated"
-  | "verification_approved" | "verification_rejected" | "verification_correction_requested" | "name_change_approved" | "name_change_rejected" | "student_submissions_approved" | "landlord_status_changed" | "landlord_verification_changed";
+  | "verification_approved" | "verification_rejected" | "verification_correction_requested" | "name_change_approved" | "name_change_rejected" | "student_submissions_approved" | "landlord_status_changed" | "landlord_verification_changed"
+  | "listing_verification_changed" | "listing_published" | "listing_unpublished" | "listing_extra_info_changed";
 
 // Audit failures must never block the user flow, so errors are only logged.
 export async function audit(action: AuditAction, actorId: string | null, resource: string | null = null, metadata: Record<string, unknown> = {}) {

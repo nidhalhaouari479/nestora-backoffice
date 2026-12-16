@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { formatDate } from "@/lib/students";
-import { ACCOUNT_TYPES, MISSING_MIGRATION, accountHref, accountName, formatTnd, getWallet } from "@/lib/wallets";
+import { MISSING_MIGRATION, accountHref, accountName, formatTnd, getWallet, isStudentWallet } from "@/lib/wallets";
 import { ReferralsTable, TablePanel, TransactionsTable } from "../WalletParts";
 
 export const metadata: Metadata = { title: "Wallet · détail" };
@@ -25,7 +25,8 @@ export default async function WalletDetailPage({ params }: PageProps<"/wallets/[
       </div>
     );
   }
-  if (!wallet) notFound();
+  // Clients and the team have no wallet (left over only until migration 202612140003 is applied).
+  if (!wallet || !isStudentWallet(wallet.account)) notFound();
 
   const { account } = wallet;
   const profile = accountHref(account);
@@ -36,7 +37,6 @@ export default async function WalletDetailPage({ params }: PageProps<"/wallets/[
 
   const info: [string, ReactNode][] = [
     ["Titulaire", profile ? <Link key="p" href={profile} className="text-link">{accountName(account)}</Link> : accountName(account)],
-    ["Type de compte", ACCOUNT_TYPES[account.type]],
     ["Email", account.email ?? "—"],
     ["Téléphone", account.phone ?? "—"],
     ["Code de parrainage", <span key="c" className="mono">{wallet.referral_code}</span>],
@@ -57,9 +57,9 @@ export default async function WalletDetailPage({ params }: PageProps<"/wallets/[
         <div>
           <p className="eyebrow"><Link href="/wallets" className="table-link"><ArrowLeft size={13} aria-hidden="true" />Wallet</Link></p>
           <h2>{accountName(account)} · {formatTnd(wallet.balance_tnd)}</h2>
-          <p>Code <span className="mono">{wallet.referral_code}</span> · {ACCOUNT_TYPES[account.type]}{account.email ? ` · ${account.email}` : ""}</p>
+          <p>Code <span className="mono">{wallet.referral_code}</span> · Étudiant{account.email ? ` · ${account.email}` : ""}</p>
         </div>
-        {profile && <Link href={profile} className="button-outline">{account.type === "landlord" ? "Fiche client" : "Fiche étudiant"}</Link>}
+        {profile && <Link href={profile} className="button-outline">Fiche étudiant</Link>}
       </div>
 
       <section className="panel table-panel">

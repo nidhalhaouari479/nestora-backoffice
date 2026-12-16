@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { todayInTunis } from "@/lib/calendar";
 import { addDays } from "@/lib/calendar-shared";
 export { CLIENT_HOUSE_STATES, isClientHouseState, type ClientHouseState } from "@/lib/client-house-shared";
+import type { ClientRequestStatus } from "@/lib/client-requests-shared";
 
 // Client portal data. Every query is scoped to the signed-in client's houses (landlord_id),
 // checked by requireLandlord() before these functions are called. Uses the service role.
@@ -133,8 +134,10 @@ export type ClientHouseDetail = {
 
 export type ClientHouseRequest = {
   id: string; kind: "change" | "status"; message: string; from_status: string | null; to_status: string | null;
-  status: "open" | "done"; created_at: string; handled_at: string | null;
+  status: ClientRequestStatus; created_at: string; handled_at: string | null;
+  reply: string | null; client_seen_at: string | null; // migration 202612140002 (null before)
 };
+export type ClientRequest = ClientHouseRequest & { listing_id: string; listing_title: string };
 
 type HouseRow = Omit<ClientHouseDetail, "photos" | "faculties" | "features"> & {
   landlord_id: string;
@@ -166,10 +169,34 @@ export async function getClientHouse(landlordId: string, id: string): Promise<Cl
   };
 }
 
+type RequestRow = Omit<ClientHouseRequest, "reply" | "client_seen_at"> & { reply?: string | null; client_seen_at?: string | null; listing_id: string; listings?: { title: string } | null };
+const toRequest = ({ listings, ...row }: RequestRow): ClientRequest => ({
+  ...row, reply: row.reply ?? null, client_seen_at: row.client_seen_at ?? null, listing_title: listings?.title ?? "Maison",
+});
+
 // The client's messages and state changes for one house; [] before migration 202612070001.
+// select("*"): the reply columns only exist after migration 202612140002.
 export async function listClientHouseRequests(landlordId: string, listingId: string): Promise<ClientHouseRequest[]> {
   const { data, error } = await getSupabaseAdmin().from("listing_change_requests")
-    .select("id, kind, message, from_status, to_status, status, created_at, handled_at")
-    .eq("landlord_id", landlordId).eq("listing_id", listingId).order("created_at", { ascending: false }).limit(20);
-  return error ? [] : (data ?? []) as ClientHouseRequest[];
+    .select("*").eq("landlord_id", landlordId).eq("listing_id", listingId).order("created_at", { ascending: false }).limit(20);
+  return error ? [] : ((data ?? []) as RequestRow[]).map(toRequest);
+}
+
+// Every request of the client, all houses (page « Mes demandes »).
+export async function listClientRequests(landlordId: string): Promise<ClientRequest[]> {
+  const { data, error } = await getSupabaseAdmin().from("listing_change_requests")
+    .select("*, listings(title)").eq("landlord_id", landlordId).order("created_at", { ascending: false }).limit(200);
+  return error ? [] : ((data ?? []) as unknown as RequestRow[]).map(toRequest);
+}
+
+// Team answers (traitée / refusée) the client has not opened yet; 0 before migration 202612140002.
+export async function countUnseenReplies(landlordId: string) {
+  const { count, error } = await getSupabaseAdmin().from("listing_change_requests").select("id", { count: "exact", head: true })
+    .eq("landlord_id", landlordId).neq("status", "open").is("client_seen_at", null);
+  return error ? 0 : count ?? 0;
+}
+
+export async function markRepliesSeen(landlordId: string) {
+  await getSupabaseAdmin().from("listing_change_requests").update({ client_seen_at: new Date().toISOString() } as never)
+    .eq("landlord_id", landlordId).neq("status", "open").is("client_seen_at", null);
 }

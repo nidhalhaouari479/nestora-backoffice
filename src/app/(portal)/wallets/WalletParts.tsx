@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/ops";
 import { formatDate } from "@/lib/students";
 import {
-  ACCOUNT_TYPES, PAYMENT_REVIEW, REFERRAL_STATUS, TRANSACTION_KINDS, accountName, formatTnd, signedTnd,
+  PAYMENT_REVIEW, REFERRAL_STATUS, TRANSACTION_KINDS, accountName, formatTnd, signedTnd,
   type Referral, type WalletAccount, type WalletTransaction,
 } from "@/lib/wallets";
 
@@ -26,12 +26,12 @@ export function TablePanel({ title, hint, count, empty, children }: { title: str
 }
 
 // Name + e-mail, linked to the wallet page of the account.
-export function AccountCell({ account, showType = false }: { account: WalletAccount | null; showType?: boolean }) {
+export function AccountCell({ account }: { account: WalletAccount | null }) {
   if (!account) return <>—</>;
   return (
     <>
       <Link href={`/wallets/${account.user_id}`} className="text-link">{accountName(account)}</Link>
-      <small>{showType ? `${ACCOUNT_TYPES[account.type]} · ` : ""}{account.email ?? "—"}</small>
+      <small>{account.email ?? "—"}</small>
     </>
   );
 }

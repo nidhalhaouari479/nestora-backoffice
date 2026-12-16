@@ -11,6 +11,7 @@ import { CONTRACT_STATUS, LANDLORD_MODES, dayLabel, money, periodLabel, rate } f
 import { ModePill, Pill } from "@/components/landlord/Records";
 import { ContractErrorNotice, ContractStatusForm, DocumentUploadForm } from "@/components/landlord/TeamActions";
 import { Flash } from "@/components/admin/Flash";
+import { LeaseTermsDialog } from "./LeaseTermsDialog";
 
 export const metadata: Metadata = { title: "Contrat étudiant" };
 
@@ -63,9 +64,18 @@ export default async function StudentContractPage({ params, searchParams }: Page
           <h2 className="heading-with-pill">Contrat étudiant · {lease.reference} <Pill status={CONTRACT_STATUS[lease.status]} /></h2>
           <p>{lease.student_name} · {lease.listing_title} · {lease.landlord_name ?? "Client"}</p>
         </div>
-        {(lease.status === "draft" || moveIn) && (
+        {((canManage && !readOnly) || lease.status === "draft" || moveIn) && (
           <div className="page-actions">
-            <Link href={`/student-contracts/move-in?id=${lease.id}`} className="button-dark"><KeyRound size={16} aria-hidden="true" />Emménagement</Link>
+            {canManage && !readOnly && (
+              <LeaseTermsDialog lease={{
+                id: lease.id, status: lease.status, student_name: lease.student_name, student_phone: lease.student_phone,
+                owner_rent_tnd: lease.owner_rent_tnd ?? lease.monthly_rent_tnd, deposit_tnd: lease.deposit_tnd,
+                start_date: lease.start_date, end_date: lease.end_date, signed_on: lease.signed_on, notes: lease.notes,
+              }} />
+            )}
+            {(lease.status === "draft" || moveIn) && (
+              <Link href={`/student-contracts/move-in?id=${lease.id}`} className="button-dark"><KeyRound size={16} aria-hidden="true" />Emménagement</Link>
+            )}
           </div>
         )}
       </div>

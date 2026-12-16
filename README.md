@@ -8,7 +8,7 @@ Elle partage la base Supabase du storefront (migrations dans `../nestora/supabas
 ```bash
 cp .env.example .env.local   # puis remplir les valeurs
 npm install
-npm run dev                  # http://localhost:3001
+npm run dev                  # http://localhost:3002
 ```
 
 ## Sécurité

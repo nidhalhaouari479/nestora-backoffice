@@ -64,7 +64,7 @@ export async function getFaculty(id: string) {
   return data as Faculty | null;
 }
 
-export async function listListings({ q = "", status = "all", landlord = "", faculty = "" }: { q?: string; status?: string; landlord?: string; faculty?: string } = {}) {
+export async function listListings({ q = "", status = "all", landlord = "", faculty = "", verification = "" }: { q?: string; status?: string; landlord?: string; faculty?: string; verification?: string } = {}) {
   const supabase = await createSupabaseServerClient();
   const facultyJoin = faculty ? "listing_universities!inner" : "listing_universities";
   let query = supabase.from("listings")
@@ -72,6 +72,7 @@ export async function listListings({ q = "", status = "all", landlord = "", facu
       landlords(id, full_name), ${facultyJoin}(university_id, universities(short_name, name)), listing_photos(url, sort_order)`)
     .order("updated_at", { ascending: false }).limit(200);
   if (status !== "all") query = query.eq("status", status);
+  if (verification) query = query.eq("verification_status", verification);
   if (landlord) query = query.eq("landlord_id", landlord);
   if (faculty) query = query.eq("listing_universities.university_id", faculty);
   const term = escapeLike(q);

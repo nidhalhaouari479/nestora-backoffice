@@ -65,11 +65,9 @@ export const REFERRAL_STATUS: Record<ReferralStatus, { label: string; tone: Tone
   cancelled: { label: "Annulé", tone: "neutral" },
 };
 
-export const ACCOUNT_TYPES: Record<WalletAccount["type"], string> = {
-  student: "Étudiant",
-  landlord: "Client propriétaire",
-  staff: "Équipe AlmaDwell",
-};
+// The wallet belongs to students only: clients (landlords) and the team have none
+// (migration 202612140003_wallet_students_only.sql removes theirs).
+export const isStudentWallet = (account: WalletAccount | null | undefined) => account?.type === "student";
 
 export const PAYMENT_REVIEW: Record<string, { label: string; tone: Tone }> = {
   missing: { label: "Preuve manquante", tone: "warning" },
@@ -98,12 +96,9 @@ export function accountName(account: WalletAccount | null | undefined) {
   return account?.name || account?.email || "Compte sans nom";
 }
 
-// Where the account itself is managed in the backoffice (student or client page).
+// The student's own page in the backoffice.
 export function accountHref(account: WalletAccount | null | undefined) {
-  if (!account) return null;
-  if (account.type === "landlord" && account.landlord_id) return `/landlords/${account.landlord_id}`;
-  if (account.type === "student" && account.profile_id) return `/students/${account.profile_id}`;
-  return null;
+  return account?.type === "student" && account.profile_id ? `/students/${account.profile_id}` : null;
 }
 
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<{ data: T | null; error: string | null }> {
@@ -116,8 +111,8 @@ async function call<T>(fn: string, args: Record<string, unknown>): Promise<{ dat
   return { data: data as T, error: null };
 }
 
-export function listWallets(search: string, type: string) {
-  return call<{ summary: WalletSummary; wallets: WalletRow[] }>("staff_wallets", { p_search: search, p_type: type });
+export function listWallets(search: string) {
+  return call<{ summary: WalletSummary; wallets: WalletRow[] }>("staff_wallets", { p_search: search, p_type: "student" });
 }
 
 export function listWalletTransactions(filters: { q: string; kind: string; from: string; to: string }) {

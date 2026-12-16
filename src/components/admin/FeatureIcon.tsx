@@ -1,6 +1,6 @@
 import {
-  AirVent, Banknote, Bath, BedDouble, BookOpen, Building2, Bus, Calendar, Car, Cctv, Check, CigaretteOff, Clock, Coffee,
-  CookingPot, Droplets, Dumbbell, FileText, Flame, GraduationCap, Heater, Hospital, House, KeyRound, LampDesk, Landmark, Lock,
+  AirVent, Banknote, Bath, BedDouble, BookOpen, Building2, Bus, Calendar, Camera, Car, Cctv, Check, CigaretteOff, Clock, Coffee,
+  CookingPot, Droplets, Dumbbell, FileText, Flame, GraduationCap, Heater, Hospital, House, IdCard, KeyRound, LampDesk, Landmark, Lock,
   MapPin, Microwave, PawPrint, Percent, Pill, Receipt, Refrigerator, ShieldCheck, ShoppingCart, ShowerHead, Sofa, Sparkles,
   SquareParking, Star, Store, Sun, Tag, TrainFront, Trees, Tv, Users, Utensils, Wallet, WashingMachine, Wifi, Zap, type LucideIcon,
 } from "lucide-react";
@@ -59,6 +59,8 @@ export const FEATURE_ICONS: Record<string, { icon: LucideIcon; label: string }> 
   sparkles: { icon: Sparkles, label: "Nouveau" },
   "map-pin": { icon: MapPin, label: "Lieu" },
   house: { icon: House, label: "Maison" },
+  camera: { icon: Camera, label: "Photos" },
+  "id-card": { icon: IdCard, label: "Identité" },
   check: { icon: Check, label: "Coche" },
 };
 

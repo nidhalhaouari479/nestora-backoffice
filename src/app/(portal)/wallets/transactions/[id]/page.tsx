@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { formatDate } from "@/lib/students";
 import {
-  ACCOUNT_TYPES, MISSING_MIGRATION, PAYMENT_REVIEW, REFERRAL_STATUS, TRANSACTION_KINDS,
+  MISSING_MIGRATION, PAYMENT_REVIEW, REFERRAL_STATUS, TRANSACTION_KINDS,
   accountName, formatTnd, getWalletTransaction, signedTnd, type WalletAccount,
 } from "@/lib/wallets";
 import { Amount, Pill } from "../../WalletParts";
@@ -34,7 +34,7 @@ function Panel({ title, hint, rows }: { title: string; hint: string; rows: [stri
 
 function AccountLink({ account }: { account: WalletAccount | null }) {
   if (!account) return <>—</>;
-  return <><Link href={`/wallets/${account.user_id}`} className="text-link">{accountName(account)}</Link> <span className="muted">· {ACCOUNT_TYPES[account.type]}{account.email ? ` · ${account.email}` : ""}</span></>;
+  return <><Link href={`/wallets/${account.user_id}`} className="text-link">{accountName(account)}</Link> {account.email && <span className="muted">· {account.email}</span>}</>;
 }
 
 export default async function WalletTransactionPage({ params }: PageProps<"/wallets/transactions/[id]">) {

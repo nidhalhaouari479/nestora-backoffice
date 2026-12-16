@@ -24,7 +24,9 @@ export function FeatureSection({ kind, features, selected, valueFor, errors }: P
   const [added, setAdded] = useState<Feature[]>([]);
   const [open, setOpen] = useState(false);
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
-  const visible = [...features.filter((feature) => feature.is_active || selected.includes(feature.id)), ...added]
+  // The quick-create action revalidates the page: a new item can come back in `features` too, so dedupe by id.
+  const visible = [...new Map([...features.filter((feature) => feature.is_active || selected.includes(feature.id)), ...added]
+    .map((feature) => [feature.id, feature])).values()]
     .filter((feature) => !removed.has(feature.id));
   const addedIds = new Set(added.map((feature) => feature.id));
 

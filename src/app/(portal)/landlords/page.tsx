@@ -114,7 +114,7 @@ export default async function LandlordsPage({ searchParams }: PageProps<"/landlo
           </div>
         )}
       </section>
-      {canManage && <p className="form-hint">Astuce : clique sur le statut pour activer / désactiver un client, et sur la vérification pour passer à l’état suivant (Approuvé → À vérifier → Refusé).</p>}
+      {canManage && <p className="form-hint">Astuce : clique sur le statut pour activer / désactiver un client, et choisis la vérification dans la liste (Approuvé, À vérifier ou Refusé).</p>}
     </div>
   );
 }

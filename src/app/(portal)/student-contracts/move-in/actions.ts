@@ -9,10 +9,10 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { formValues, type ActionState } from "@/lib/forms";
 import { logContractEvent } from "@/lib/contract-events";
 import { contractFile, removeContractDocument, uploadContractDocument, validateContractDocument } from "@/lib/storage";
-import { casesWithVerifiedPayment, loadMoveIn } from "@/lib/move-in";
+import { casesWithVerifiedPayment, loadHouseFacts, loadMoveIn } from "@/lib/move-in";
 import {
-  CONDITION_VALUES, EQUIPMENT_VALUES, emptyMoveIn, moveInChecks,
-  type ConditionItem, type EquipmentItem, type MoveIn,
+  CONDITION_VALUES, EQUIPMENT_VALUES, REMARK_LIMITS, emptyMoveIn, moveInChecks,
+  type ConditionItem, type EquipmentItem, type HouseCheck, type MoveIn, type Remark,
 } from "@/lib/move-in-shared";
 
 // Contrat & emménagement: every step is saved on lease_move_ins (one row per student lease).
@@ -21,7 +21,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 const MISSING_TABLE = "Emménagement indisponible : applique la migration 202611240001_contracts_history_move_in.sql.";
 
-type Lease = { id: string; reference: string; landlord_id: string; rental_case_id: string | null; status: string; document_path: string | null; document_url: string | null; signed_on: string | null };
+type Lease = { id: string; reference: string; landlord_id: string; listing_id: string; rental_case_id: string | null; status: string; document_path: string | null; document_url: string | null; signed_on: string | null };
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -43,7 +43,7 @@ async function context(formData: FormData) {
   const staff = await requirePermission("landlords.manage", "student-contracts");
   const supabase = await createSupabaseServerClient();
   const leaseId = text(formData, "lease_id");
-  const { data } = await supabase.from("lease_contracts").select("id, reference, landlord_id, rental_case_id, status, document_path, document_url, signed_on").eq("id", leaseId).maybeSingle();
+  const { data } = await supabase.from("lease_contracts").select("id, reference, landlord_id, listing_id, rental_case_id, status, document_path, document_url, signed_on").eq("id", leaseId).maybeSingle();
   const lease = data as Lease | null;
   if (!lease) return { error: "Contrat étudiant introuvable." as const };
   if (lease.status === "cancelled" || lease.status === "ended") return { error: "Ce contrat est annulé ou terminé : l’emménagement n’est plus modifiable." as const };
@@ -211,6 +211,19 @@ export async function saveOnSiteAction(_state: ActionState, formData: FormData):
   const keys = Number(text(formData, "keys_count") || 0);
   if (!Number.isInteger(keys) || keys < 0 || keys > 30) return { error: "Nombre de clés entre 0 et 30.", fieldErrors: { keys_count: "Entre 0 et 30." } };
 
+  // House information: rebuilt from the current house sheet, only the ticks come from the form.
+  const houseFacts = await loadHouseFacts(ctx.supabase, ctx.lease.listing_id);
+  const ticked = new Set(parseJson<{ key: string }>(text(formData, "house_checks_json")).map((item) => String(item.key ?? "")));
+  const houseChecks: HouseCheck[] = houseFacts.map((fact) => ({ key: fact.key, label: fact.label, value: fact.value, checked: ticked.has(fact.key) }));
+  const remarks: Remark[] = parseJson<Remark>(text(formData, "remarks_json"))
+    .map((item) => ({ label: String(item.label ?? "").trim(), value: String(item.value ?? "").trim() }))
+    .filter((item) => item.label || item.value);
+  if (remarks.length > REMARK_LIMITS.rows) return { error: `${REMARK_LIMITS.rows} remarques maximum.`, fieldErrors: { remarks: "Trop de lignes." } };
+  if (remarks.some((item) => !item.label || !item.value)) return { error: "Chaque remarque doit avoir un titre et un contenu.", fieldErrors: { remarks: "Titre et contenu obligatoires." } };
+  if (remarks.some((item) => item.label.length > REMARK_LIMITS.label || item.value.length > REMARK_LIMITS.value)) {
+    return { error: `Remarque : titre ${REMARK_LIMITS.label} caractères maximum, contenu ${REMARK_LIMITS.value}.`, fieldErrors: { remarks: "Texte trop long." } };
+  }
+
   // Signed contract (PDF) → the lease document; photos (images) → listed on the move-in.
   const signed = contractFile(formData, "signed_document");
   if (signed && (signed.type !== "application/pdf" || validateContractDocument(signed))) return { error: "Le contrat signé doit être un PDF de 10 Mo maximum.", fieldErrors: { signed_document: "PDF de 10 Mo maximum." } };
@@ -240,12 +253,15 @@ export async function saveOnSiteAction(_state: ActionState, formData: FormData):
     staff_inspection_ack: flag(formData, "staff_inspection_ack"),
     keys_count: keys,
     keys_ack: flag(formData, "keys_ack"),
+    // Kept undefined before migration 202612150002 (columns missing).
+    house_checks: ctx.moveIn.house_checks !== undefined ? houseChecks : undefined,
+    remarks: ctx.moveIn.remarks !== undefined ? remarks : undefined,
   };
 
   const complete = text(formData, "intent") === "complete";
   if (complete) {
     const paid = ctx.lease.rental_case_id ? (await casesWithVerifiedPayment(getSupabaseAdmin(), [ctx.lease.rental_case_id])).has(ctx.lease.rental_case_id) : false;
-    const missing = moveInChecks(next, { paymentOk: paid || next.payment_verified, signedDocument: Boolean(signedPath || ctx.lease.document_path || ctx.lease.document_url) }).filter(([, ok]) => !ok);
+    const missing = moveInChecks(next, { paymentOk: paid || next.payment_verified, signedDocument: Boolean(signedPath || ctx.lease.document_path || ctx.lease.document_url), houseFacts }).filter(([, ok]) => !ok);
     if (missing.length) {
       // Keep what was entered, then explain what blocks the closing.
       const saveError = await saveOnSite(ctx, next, signedPath);
@@ -281,6 +297,7 @@ async function saveOnSite(ctx: Ctx, next: MoveIn, signedPath: string | null): Pr
     student_signed: next.student_signed, landlord_signed: next.landlord_signed, condition_items: next.condition_items, equipment_items: next.equipment_items,
     photo_paths: next.photo_paths, notes: next.notes, student_inspection_ack: next.student_inspection_ack, staff_inspection_ack: next.staff_inspection_ack,
     keys_count: next.keys_count, keys_ack: next.keys_ack,
+    ...(next.house_checks !== undefined ? { house_checks: next.house_checks, remarks: next.remarks ?? [] } : {}),
   });
   if (error) return "Enregistrement impossible. Réessaie.";
   if (signedPath) {

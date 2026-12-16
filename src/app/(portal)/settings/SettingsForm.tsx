@@ -62,7 +62,7 @@ export function SettingsForm({ settings }: { settings: AppSettings }) {
       <h3 className="form-section-title">Portefeuille &amp; parrainage</h3>
       <div className="form-grid">
         <Field label="Montant de départ du portefeuille (TND) *" name="start_wallet" error={errors.start_wallet}
-          hint="Crédité une seule fois, à la création du portefeuille de chaque nouveau compte. 0 = aucun montant de départ. Le modifier ne change pas les portefeuilles déjà créés.">
+          hint="Crédité une seule fois, à la création du portefeuille de chaque nouvel étudiant (les clients et l’équipe n’ont pas de portefeuille). 0 = aucun montant de départ. Le modifier ne change pas les portefeuilles déjà créés.">
           <input id="start_wallet" name="start_wallet" type="number" inputMode="decimal" min={0} max={10000} step={0.5} defaultValue={v.text("start_wallet", settings.start_wallet)} required />
         </Field>
         <Field label="Gain du parrain (TND) *" name="referral_owner_reward" error={errors.referral_owner_reward}
